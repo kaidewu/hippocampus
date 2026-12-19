@@ -1,0 +1,39 @@
+name: hippocampus
+
+services:
+  hippocampus:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    image: ${HIPPOCAMPUS_IMAGE:-hippocampus:local}
+    restart: unless-stopped
+    ports:
+      - "${HIPPOCAMPUS_BIND_IP:?set HIPPOCAMPUS_BIND_IP to this host's LAN address}:${HIPPOCAMPUS_PORT:-7474}:7474"
+    environment:
+      - HIPPOCAMPUS_DATABASE_URL
+    volumes:
+      - data:/data
+    depends_on:
+      postgres:
+        condition: service_healthy
+        required: false
+
+  postgres:
+    image: postgres:18.7
+    profiles: [postgres]
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: hippocampus
+      POSTGRES_DB: hippocampus
+      POSTGRES_PASSWORD: ${HIPPOCAMPUS_PG_PASSWORD:-}
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "psql -U hippocampus -d hippocampus -c 'select 1'"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  data:
+  pgdata:

@@ -1,0 +1,61 @@
+[package]
+name = "hippocampus"
+version = "1.0.0"
+description = "Local-first personal memory with semantic recall, an MCP server and a web UI"
+repository = "https://github.com/kaidewu/hippocampus"
+homepage = "https://github.com/kaidewu/hippocampus#readme"
+license = "MIT"
+edition = "2024"
+rust-version = "1.94"
+
+[dependencies]
+argon2 = "=0.6.0"
+async-trait = "0.1.92"
+axum = { version = "0.8.9", default-features = false, features = ["http1", "tokio", "json", "query"] }
+chrono = { version = "0.4.45", default-features = false, features = ["std"] }
+clap = { version = "4.6", features = ["derive", "env"] }
+chrono-tz = { version = "=0.10.4", default-features = false }
+dirs = "7.0.0"
+getrandom = "0.4"
+rpassword = "=7.5.5"
+rmcp = { version = "3.12.1", features = ["server", "macros", "transport-streamable-http-server"] }
+rust-embed = { version = "8.14.0", default-features = false, features = ["mime-guess"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.11"
+sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "sqlite-bundled", "postgres", "migrate", "macros", "uuid"] }
+thiserror = "2"
+tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "signal", "net", "sync", "time"] }
+tokio-util = "0.7.20"
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3.23", default-features = false, features = ["fmt", "std"] }
+tokenizers = { version = "0.23", default-features = false, features = ["fancy-regex"] }
+ureq = "3"
+unicode-normalization = "0.1.26"
+uuid = { version = "1.29.3", features = ["v5", "v7", "serde"] }
+whatlang = "0.18.0"
+yaml_serde = "0.10.7"
+tempfile = "3.27.0"
+ratatui = { version = "0.30.2", default-features = false, features = ["crossterm"] }
+
+[target.'cfg(not(all(target_os = "macos", target_arch = "x86_64")))'.dependencies]
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "download-binaries", "tls-rustls", "api-21"] }
+
+[target.'cfg(all(target_os = "macos", target_arch = "x86_64"))'.dependencies]
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "load-dynamic", "api-23"] }
+
+[dev-dependencies]
+rmcp = { version = "3.12.1", features = ["client", "transport-streamable-http-client-reqwest"] }
+
+[package.metadata.deb]
+maintainer = "Kaide Wu"
+section = "utils"
+priority = "optional"
+
+[profile.release]
+lto = false
+strip = true
+
+[profile.dist]
+inherits = "release"
+lto = false

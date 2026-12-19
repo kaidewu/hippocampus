@@ -1,0 +1,8 @@
+Hippocampus {{ .Chart.AppVersion }} installed as {{ include "hippocampus.fullname" . }}.
+
+Admin password:
+  kubectl get secret {{ include "hippocampus.adminSecret" . }} -n {{ .Release.Namespace }} -o jsonpath='{.data.{{ .Values.admin.secretKey }}}' | base64 -d
+
+The Secret is authoritative: rotate by editing it, then kubectl rollout restart deploy/{{ include "hippocampus.fullname" . }}.
+
+LAN only. The Service is {{ .Values.service.type }}; expose it on a LAN-only address, never a public interface.

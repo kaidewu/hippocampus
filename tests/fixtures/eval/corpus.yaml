@@ -1,0 +1,217 @@
+# Invented persona (Irene Solis, picture-book illustrator in the made-up town of Valdemora). No real data.
+as_of: 2026-07-01
+entries:
+  - remember:
+      entities:
+        - {type: Self, name: Irene Solís, summary: "Picture-book illustrator in Valdemora; Spanish at home, English at work."}
+        - {type: Person, name: Grandma Carmen, aliases: [abuela Carmen, yaya], summary: "Maternal grandmother, a retired seamstress who cooks for the whole family on Sundays."}
+        - {type: Person, name: Álvaro Solís, aliases: [hermano], summary: "Younger brother, a sailing instructor who lives two streets away."}
+        - {type: Person, name: Lucía Bermejo, summary: "Closest friend since school, a night-shift nurse at the regional hospital."}
+        - {type: Person, name: Graham Pike, summary: "Editor at a London children's publisher who commissions her books."}
+        - {type: Person, name: Marta Quiroga, summary: "Ceramics teacher who runs the Thursday workshop in the old cannery."}
+        - {type: Person, name: Dr. Ibarra, summary: "Family physician who follows her wrist and her sleep."}
+        - {type: Person, name: Sofía Ledesma, summary: "Illustrator who shares the studio and co-runs a small collective."}
+        - {type: Person, name: Mr. Okafor, summary: "Retired engineer who owns the studio building and repairs everything himself."}
+        - {type: Person, name: Bruno Salas, aliases: [Bruno], summary: "Partner, a boatbuilder who is away at sea fairs most autumns."}
+        - {type: Person, name: Aunt Pilar, aliases: [tía Pilar]}
+  - remember:
+      entities:
+        - {type: Place, name: Valdemora, summary: "Small invented coastal town where she lives."}
+        - {type: Place, name: Studio Bellota, aliases: [taller], summary: "Shared illustration studio above a stationery shop."}
+        - {type: Place, name: Cala Roja, summary: "Rocky red cove used for dawn swims."}
+        - {type: Place, name: Mercado Viejo, summary: "Covered market with the fish stalls and the Saturday flower seller."}
+        - {type: Place, name: Puerto Lirio, summary: "Larger harbor city an hour away with the train station and the book fair."}
+        - {type: Place, name: Alto Pinar, summary: "Pine-covered mountain refuge for weekend hikes."}
+  - remember:
+      entities:
+        - {type: Event, name: Casa Lirio book fair, summary: "Yearly children's book fair in Puerto Lirio."}
+        - {type: Event, name: Carmen's ninetieth birthday, summary: "Family party planned for the grandmother's ninetieth year."}
+        - {type: Event, name: Studio flood, summary: "Burst pipe that soaked the studio drawers in winter."}
+        - {type: Event, name: Clay exhibition, summary: "Group show of the pottery class in the old cannery."}
+        - {type: Event, name: Winter storm, summary: "Storm that cut the coast road for two days."}
+        - {type: Event, name: Álvaro's regatta, summary: "Autumn sailing race where her brother skippers a small crew."}
+  - remember:
+      entities:
+        - {type: Theme, name: Pottery, aliases: [cerámica], summary: "Hand-building bowls and glazing them in a shared kiln."}
+        - {type: Theme, name: Sea swimming, aliases: [nadar en el mar], summary: "Cold open-water swims along the coast."}
+        - {type: Theme, name: Sailing, aliases: [vela], summary: "Small boats, wind and knots, learned from her brother."}
+        - {type: Theme, name: Family recipes, aliases: [recetas de familia], summary: "Dishes passed down at the grandmother's kitchen table."}
+        - {type: Theme, name: Freelance money, aliases: [dinero freelance], summary: "Invoices, late payments and taxes of a self-employed artist."}
+        - {type: Theme, name: Book deadlines, aliases: [entregas], summary: "Delivery dates for illustrated manuscripts and the crunch before them."}
+        - {type: Theme, name: Language switching, aliases: [cambiar de idioma], summary: "Moving between Spanish and English within a single day."}
+        - {type: Theme, name: Balcony garden, aliases: [huerto del balcón], summary: "Herbs and tomatoes grown in pots on the balcony."}
+  - remember:
+      entities:
+        - {type: Emotion, name: Anxiety, aliases: [ansiedad], summary: "Restless worry before deadlines, calls with clients and big decisions."}
+        - {type: Emotion, name: Nostalgia, aliases: [nostalgia], summary: "Wistful longing for childhood summers at the grandmother's house."}
+        - {type: Emotion, name: Pride, aliases: [orgullo], summary: "Quiet satisfaction after finishing a piece of work well."}
+        - {type: Emotion, name: Loneliness, aliases: [soledad], summary: "Feeling cut off when the partner travels and the studio is empty."}
+        - {type: Goal, name: Finish the Fox Lighthouse book, aliases: [terminar el libro del zorro], summary: "Complete the thirty-two illustrations of her current picture book."}
+        - {type: Goal, name: Studio of her own, aliases: [taller propio], summary: "Save enough to rent a workspace without sharing the rent."}
+        - {type: Goal, name: Bay crossing swim, aliases: [travesía a nado], summary: "Swim across the bay in a charity event next summer."}
+        - {type: Goal, name: Learn Portuguese, aliases: [aprender portugués], summary: "Reach conversation level before the next trip to the north coast."}
+        - {type: Routine, name: Morning walk, aliases: [paseo matutino], summary: "Forty minutes along the seafront before opening the laptop."}
+        - {type: Routine, name: Sunday lunch, aliases: [comida del domingo], summary: "Weekly long lunch at the grandmother's table with the whole family."}
+        - {type: Routine, name: Thursday pottery class, aliases: [clase de cerámica], summary: "Evening class where she builds bowls and plates."}
+        - {type: Routine, name: Evening sketching, aliases: [dibujo nocturno], summary: "An hour of free drawing after dinner with no client in mind."}
+        - {type: Health, name: Wrist tendinitis, aliases: [tendinitis de muñeca], summary: "Pain in the drawing hand that flares up during long deadlines."}
+        - {type: Health, name: Poor sleep, aliases: [mal sueño], summary: "Short, broken nights, worse in the weeks before deliveries."}
+        - {type: Item, name: Red sketchbook, aliases: [cuaderno rojo], summary: "Hardback notebook with ideas for characters."}
+        - {type: Item, name: Old Vespa, aliases: [la Vespa], summary: "Cream-coloured scooter inherited from her father and repaired every spring."}
+        - {type: Term, name: Cave mode, aliases: [modo cueva], summary: "Her name for days of closing the curtains and drawing without talking to anyone."}
+        - {type: Term, name: Sunday slump, aliases: [bajón dominical], summary: "The heavy mood that arrives on Sunday evenings."}
+        - {type: Brand, name: Tintalume, summary: "Invented brand of waterproof drawing ink she always buys."}
+  - key: pot-crack
+    remember: {text: "Los cuencos de ayer se agrietaron en el horno por enfriarlos demasiado deprisa; Marta dijo que hay que abrir la tapa solo cuando el termómetro baje de cien grados.", occurred_at: 2025-11-13, lang: es, kind: journal, author: user, entities: [{type: Person, name: Marta Quiroga}, {type: Theme, name: Pottery}, {type: Routine, name: Thursday pottery class}]}
+  - key: pot-glaze
+    remember: {text: "Tried a celadon glaze on the plates and it came out the colour of pond water, which is exactly what I wanted for the heron illustration.", occurred_at: 2026-02-19, lang: en, kind: journal, author: user, entities: [{type: Theme, name: Pottery}]}
+  - key: pot-show
+    remember: {text: "Para la exposición de la antigua conservera colocamos mis seis platos azules junto a los jarrones de Marta; vendí dos y me dio vergüenza cobrar.", occurred_at: 2026-05, lang: es, entities: [{type: Event, name: Clay exhibition}, {type: Person, name: Marta Quiroga}, {type: Emotion, name: Pride}]}
+  - key: pot-wheel
+    remember: {text: "Intenté el torno por primera vez y the clay kept collapsing into a pancake; Marta says my hands press too hard.", occurred_at: 2025-09-25, lang: en, entities: [{type: Person, name: Marta Quiroga}, {type: Theme, name: Pottery}]}
+  - key: swim-dawn
+    remember: {text: "Me metí en Cala Roja a las siete, con el agua a catorce grados, y salí con las manos moradas pero la cabeza completamente limpia.", occurred_at: 2026-06-20, lang: es, kind: journal, author: user, entities: [{type: Place, name: Cala Roja}, {type: Theme, name: Sea swimming}]}
+  - key: swim-cold
+    remember: {text: "Swam two hundred metres past the buoy before the shivering started; a stranger on the rocks handed me a flask of sweet tea.", occurred_at: 2025-12-14, lang: en, entities: [{type: Theme, name: Sea swimming}, {type: Place, name: Cala Roja}]}
+  - key: swim-training
+    remember: {text: "Plan para la travesía: tres sesiones por semana, subir de quinientos a dos mil metros y practicar la respiración bilateral.", occurred_at: 2026-03-08, lang: es, entities: [{type: Goal, name: Bay crossing swim}, {type: Theme, name: Sea swimming}]}
+  - key: swim-jelly
+    remember: {text: "A jellyfish stung my shoulder during the morning swim; Lucía laughed and told me vinegar is a myth.", occurred_at: 2026-06-12, lang: en, entities: [{type: Person, name: Lucía Bermejo}, {type: Theme, name: Sea swimming}]}
+  - key: sail-lesson
+    remember: {text: "My brother let me take the tiller for the first time and corrected every wobble with a patient sigh.", occurred_at: 2025-06-21, lang: en, kind: journal, author: user, entities: [{type: Person, name: Álvaro Solís}, {type: Theme, name: Sailing}]}
+  - key: sail-regatta
+    remember: {text: "En la regata de otoño el barco de Álvaro quedó cuarto de nueve y él celebró como si hubiera ganado; yo me mareé en la segunda baliza.", occurred_at: 2026-06-28, lang: es, entities: [{type: Event, name: Álvaro's regatta}, {type: Person, name: Álvaro Solís}, {type: Theme, name: Sailing}]}
+  - key: sail-knot
+    remember: {text: "Aprendí el nudo as de guía con los ojos cerrados; mi hermano me lo hizo repetir veinte veces en el pantalán.", occurred_at: 2024-08, lang: es, entities: [{type: Person, name: Álvaro Solís}, {type: Theme, name: Sailing}]}
+  - key: gm-croquetas
+    remember: {text: "La yaya me enseñó sus croquetas de jamón: la bechamel debe reposar toda la noche y se fríen en aceite muy caliente para que no se abran.", occurred_at: 2026-06-20, lang: es, author: user, entities: [{type: Person, name: Grandma Carmen}, {type: Theme, name: Family recipes}]}
+  - key: gm-sunday
+    remember: {text: "Comida del domingo en casa de la abuela Carmen: arroz con conejo, doce personas en una mesa para ocho y el primo pequeño debajo del mantel.", occurred_at: 2026-01-18, lang: es, entities: [{type: Routine, name: Sunday lunch}, {type: Person, name: Grandma Carmen}]}
+  - key: gm-birthday
+    remember: {text: "Estamos organizando el noventa cumpleaños de la yaya; Álvaro se encarga de la música y yo dibujaré la tarta con sus gafas y su dedal.", occurred_at: 2026-04, lang: es, entities: [{type: Event, name: Carmen's ninetieth birthday}, {type: Person, name: Grandma Carmen}, {type: Person, name: Álvaro Solís}]}
+  - key: gm-sewing
+    remember: {text: "Grandma Carmen still keeps the brass thimble she used as a seamstress for forty years; she let me wear it while I drew her hands.", occurred_at: 2025-07-13, lang: en, entities: [{type: Person, name: Grandma Carmen}, {type: Emotion, name: Nostalgia}]}
+  - key: gm-lentils
+    remember: {text: "Las lentejas de la abuela llevan una hoja de laurel y un chorrito de vinagre al final; nunca las midió, todo es a ojo.", occurred_at: 2024-11, lang: es, entities: [{type: Theme, name: Family recipes}, {type: Person, name: Grandma Carmen}]}
+  - key: money-invoice
+    remember: {text: "The publisher paid the March invoice sixty days late again, so I moved the dentist appointment and skipped the new set of brushes.", occurred_at: 2026-04-02, lang: en, entities: [{type: Theme, name: Freelance money}, {type: Person, name: Graham Pike}]}
+  - key: money-tax
+    remember: {text: "Pasé la tarde con la declaración trimestral y descubrí que había olvidado deducir el material de acuarela; la gestora se rió de mi caja de zapatos de recibos.", occurred_at: 2026-01-20, lang: es, entities: [{type: Theme, name: Freelance money}]}
+  - key: money-rent
+    remember: {text: "Con lo que ahorro al mes tardaría siete años en alquilar un local solo para mí; mejor seguir compartiendo con Sofía un tiempo.", occurred_at: 2025-09, lang: es, author: user, entities: [{type: Goal, name: Studio of her own}, {type: Person, name: Sofía Ledesma}, {type: Theme, name: Freelance money}]}
+  - key: book-story
+    remember: {text: "Finished the storyboard for the lighthouse fox: the fox cannot read the sea charts, so the gulls teach him by their flight paths.", occurred_at: 2025-10-30, lang: en, kind: journal, author: user, entities: [{type: Goal, name: Finish the Fox Lighthouse book}]}
+  - key: book-sketch
+    remember: {text: "Dibujé al zorro sentado en la escalera del faro con la linterna apagada; el borrador de la página doce por fin transmite soledad sin palabras.", occurred_at: 2026-02-03, lang: es, entities: [{type: Goal, name: Finish the Fox Lighthouse book}, {type: Emotion, name: Loneliness}]}
+  - key: book-call
+    remember: {text: "Call with Graham: he wants the cover warmer and the title in a rounder typeface, and moved the delivery to the second of November.", occurred_at: 2026-06-25, lang: en, entities: [{type: Person, name: Graham Pike}, {type: Theme, name: Book deadlines}, {type: Emotion, name: Anxiety}]}
+  - key: book-crunch
+    remember: {text: "Llevo cuatro días dibujando de pie con la tableta apoyada en una pila de libros; si no termino las ilustraciones del mar, no llego a la entrega.", occurred_at: 2026-05-22, lang: es, entities: [{type: Theme, name: Book deadlines}, {type: Health, name: Wrist tendinitis}]}
+  - key: book-proof
+    remember: {text: "The colour proofs arrived from the printer and the greens look muddy; Graham asked for a second round, which costs another two weeks.", occurred_at: 2026-06-18, lang: en, entities: [{type: Person, name: Graham Pike}, {type: Theme, name: Book deadlines}]}
+  - key: sleep-night
+    remember: {text: "Otra noche sin dormir; repaso mil veces la llamada de mañana con el editor y el corazón no para hasta que amanece.", occurred_at: 2026-03-02, lang: es, kind: journal, author: user, entities: [{type: Health, name: Poor sleep}, {type: Emotion, name: Anxiety}]}
+  - key: sleep-tea
+    remember: {text: "Probé con infusión de valeriana y apagar las pantallas a las diez; dormí cinco horas seguidas, un récord este mes.", occurred_at: 2026-03-20, lang: es, entities: [{type: Health, name: Poor sleep}, {type: Person, name: Dr. Ibarra}]}
+  - key: anx-breath
+    remember: {text: "Before the video call I counted my breath in fours for ten minutes on the balcony and my hands finally stopped shaking.", occurred_at: 2025-12-02, lang: en, entities: [{type: Emotion, name: Anxiety}, {type: Theme, name: Balcony garden}]}
+  - key: anx-sunday
+    remember: {text: "El domingo por la tarde empieza el peso en el pecho; es la lista de lunes que ya me está esperando.", occurred_at: 2025-10-26, lang: es, entities: [{type: Emotion, name: Anxiety}, {type: Term, name: Sunday slump}]}
+  - key: wrist-doctor
+    remember: {text: "El doctor Ibarra me examinó la muñeca derecha y recomendó una ortesis nocturna, hielo y pausas cada cuarenta minutos al dibujar.", occurred_at: 2026-02-10, lang: es, entities: [{type: Person, name: Dr. Ibarra}, {type: Health, name: Wrist tendinitis}]}
+  - key: wrist-splint
+    remember: {text: "Wearing the splint at night is annoying but the morning stiffness has halved; I swapped the heavy stylus for a thicker pen.", occurred_at: 2026-03-14, lang: en, entities: [{type: Health, name: Wrist tendinitis}]}
+  - key: wrist-pause
+    remember: {text: "Puse una alarma para estirar los dedos y mirar por la ventana; el truco es no mirar el móvil durante la pausa.", occurred_at: 2026-04-27, lang: es, entities: [{type: Health, name: Wrist tendinitis}, {type: Routine, name: Evening sketching}]}
+  - key: studio-flood
+    remember: {text: "Burst pipe in the night: Mr. Okafor sent a message at six and we spent the morning drying flat-file drawers with hairdryers.", occurred_at: 2026-02-12, lang: en, entities: [{type: Event, name: Studio flood}, {type: Person, name: Mr. Okafor}, {type: Place, name: Studio Bellota}]}
+  - key: studio-okafor
+    remember: {text: "Mr. Okafor repaired the skylight with a bicycle inner tube and refused any payment except a drawing of his cat.", occurred_at: 2025-05-09, lang: en, entities: [{type: Person, name: Mr. Okafor}, {type: Place, name: Studio Bellota}]}
+  - key: studio-sofia
+    remember: {text: "Sofía y yo repartimos el estudio con una cinta en el suelo: ella toma la ventana norte y yo la mesa junto a la estufa.", occurred_at: 2024-09, lang: es, entities: [{type: Person, name: Sofía Ledesma}, {type: Place, name: Studio Bellota}]}
+  - key: bruno-away
+    remember: {text: "Bruno se va tres semanas a la feria náutica de Génova y la casa queda tan silenciosa que oigo la nevera.", occurred_at: 2026-06-26, lang: es, kind: journal, author: user, entities: [{type: Person, name: Bruno Salas}, {type: Emotion, name: Loneliness}]}
+  - key: bruno-phone
+    remember: {text: "Bruno called from the boat show at midnight his time and described a carbon-fibre mast for twenty minutes; I fell asleep happy.", occurred_at: 2025-09-28, lang: en, entities: [{type: Person, name: Bruno Salas}]}
+  - key: bruno-return
+    remember: {text: "Volvió con una caja de turrón y la cara quemada por el viento; cenamos en el suelo porque la mesa estaba llena de mis láminas.", occurred_at: 2026-06-27, lang: es, entities: [{type: Person, name: Bruno Salas}, {type: Place, name: Valdemora}]}
+  - key: lucia-night
+    remember: {text: "Lucía salió del turno de noche a las siete y desayunamos churros en el Mercado Viejo; me contó lo agotador que es no ver la luz del día.", occurred_at: 2026-01-09, lang: es, entities: [{type: Person, name: Lucía Bermejo}, {type: Place, name: Mercado Viejo}]}
+  - key: lucia-coffee
+    remember: {text: "Lucía says I should stop apologising to clients for taking a weekend off; she has been saying it since we were fifteen.", occurred_at: 2026-05-30, lang: en, author: user, entities: [{type: Person, name: Lucía Bermejo}, {type: Theme, name: Language switching}]}
+  - key: lucia-hospital
+    remember: {text: "Visité a Lucía en el hospital regional con un termo de caldo; las enfermeras de planta me dejaron dibujarlas con sus batas verdes.", occurred_at: 2026-06-22, lang: es, entities: [{type: Person, name: Lucía Bermejo}]}
+  - key: lang-dream
+    remember: {text: "Last night I dreamed in both languages: the editor spoke inglés and the fox answered en español, and nobody found it strange.", occurred_at: 2026-01-31, lang: en, entities: [{type: Theme, name: Language switching}, {type: Person, name: Graham Pike}]}
+  - key: lang-email
+    remember: {text: "I caught myself writing 'quedamos el viernes' in an email to the London office and had to delete the whole paragraph.", occurred_at: 2025-11-21, lang: en, entities: [{type: Theme, name: Language switching}]}
+  - key: lang-slip
+    remember: {text: "Con los clientes hablo inglés de oficina y con la yaya un español de cocina; el cuerpo me cambia el tono de voz sin avisar.", occurred_at: 2025-08, lang: es, entities: [{type: Theme, name: Language switching}, {type: Person, name: Grandma Carmen}]}
+  - key: balc-tomato
+    remember: {text: "The first tomatoes on the balcony are the size of grapes, but the neighbours' pigeons have already eaten two.", occurred_at: 2025-07-04, lang: en, entities: [{type: Theme, name: Balcony garden}]}
+  - key: balc-basil
+    remember: {text: "La albahaca se me llena de pulgón cada verano; probé con agua y jabón de potasa y por fin remonta.", occurred_at: 2025-06, lang: es, entities: [{type: Theme, name: Balcony garden}]}
+  - key: balc-snail
+    remember: {text: "Después de la lluvia aparecen caracoles en las macetas de menta; los llevo uno a uno a la jardinera del vecino.", occurred_at: 2026-04-15, lang: es, entities: [{type: Theme, name: Balcony garden}]}
+  - key: vespa-spring
+    remember: {text: "Every spring I change the spark plug of Dad's Vespa and it still starts on the third kick, never the first.", occurred_at: 2026-03-28, lang: en, entities: [{type: Item, name: Old Vespa}, {type: Emotion, name: Nostalgia}]}
+  - key: vespa-ride
+    remember: {text: "Fui en la Vespa hasta Puerto Lirio por la carretera de la costa; se me paró en una cuesta y un camionero me ayudó a empujarla.", occurred_at: 2026-06-15, lang: es, entities: [{type: Item, name: Old Vespa}, {type: Place, name: Puerto Lirio}]}
+  - key: cave-day
+    remember: {text: "Hoy toca modo cueva: cortinas cerradas, música sin letra y ni un mensaje contestado hasta terminar las hojas del faro.", occurred_at: 2026-02-27, lang: es, author: user, entities: [{type: Term, name: Cave mode}]}
+  - key: cave-week
+    remember: {text: "A whole week of cave mode before the printer deadline: I ate toast standing up and only spoke to the cat.", occurred_at: 2026-05-28, lang: en, entities: [{type: Term, name: Cave mode}, {type: Theme, name: Book deadlines}]}
+  - key: slump-sunday
+    remember: {text: "El bajón dominical llegó puntual a las seis; salí a caminar al paseo marítimo y se me pasó antes de la cena.", occurred_at: 2026-06-07, lang: es, entities: [{type: Term, name: Sunday slump}, {type: Routine, name: Morning walk}]}
+  - key: pinar-hike
+    remember: {text: "Subimos a Alto Pinar con Bruno y dormimos en el refugio; había tanta niebla que dibujé solo siluetas de pinos.", occurred_at: 2025-08-23, lang: es, entities: [{type: Place, name: Alto Pinar}, {type: Person, name: Bruno Salas}]}
+  - key: pinar-refuge
+    remember: {text: "The refuge keeper at Alto Pinar sells blackberry jam from a cupboard and keeps a guestbook going back to 1987.", occurred_at: 2026-05-20, lang: en, entities: [{type: Place, name: Alto Pinar}]}
+  - key: market-fish
+    remember: {text: "En el Mercado Viejo la pescadera me guarda las cabezas de merluza para el caldo de la yaya y no me cobra la sal.", occurred_at: 2025-03-15, lang: es, entities: [{type: Place, name: Mercado Viejo}, {type: Person, name: Grandma Carmen}]}
+  - key: market-flowers
+    remember: {text: "On Saturdays the flower seller wraps my ranunculus in newspaper and tells me which ones will open by Monday.", occurred_at: 2026-05-16, lang: en, entities: [{type: Place, name: Mercado Viejo}]}
+  - key: storm-road
+    remember: {text: "El temporal cortó la carretera de la costa dos días; el pueblo se quedó sin pan y los vecinos hicieron una cadena para repartir el último.", occurred_at: 2026-06-01, lang: es, entities: [{type: Event, name: Winter storm}, {type: Place, name: Valdemora}]}
+  - key: storm-candles
+    remember: {text: "During the blackout I drew by candlelight and found that my lines get looser when I cannot see the whole page.", occurred_at: 2025-02-09, lang: en, entities: [{type: Event, name: Winter storm}, {type: Routine, name: Evening sketching}]}
+  - key: pt-class
+    remember: {text: "My Portuguese tutor made me order a coffee in three tenses; the nasal vowels still sound like a cat sneezing.", occurred_at: 2026-04-21, lang: en, entities: [{type: Goal, name: Learn Portuguese}]}
+  - key: pt-song
+    remember: {text: "Aprendo portugués con canciones de fado; entiendo el estribillo pero me pierdo en cada verso, y eso ya me parece un avance.", occurred_at: 2026-06-03, lang: es, entities: [{type: Goal, name: Learn Portuguese}, {type: Theme, name: Language switching}]}
+  - key: fair-prep
+    remember: {text: "Preparing the portfolio para la feria de Puerto Lirio: twelve prints, one dummy book and a stack of business cards in two languages.", occurred_at: 2026-06-24, lang: en, entities: [{type: Event, name: Casa Lirio book fair}, {type: Place, name: Puerto Lirio}]}
+  - key: fair-day
+    remember: {text: "En la feria un librero me pidió el zorro en edición limitada; I said yes before thinking about the print costs.", occurred_at: 2025-10-12, lang: es, entities: [{type: Event, name: Casa Lirio book fair}, {type: Emotion, name: Pride}]}
+  - key: mix-ink
+    remember: {text: "Se me acabó la Tintalume negra en pleno encargo and the shop upstairs had only the cheap kind that bleeds through paper.", occurred_at: 2026-06-21, lang: es, entities: [{type: Brand, name: Tintalume}, {type: Place, name: Studio Bellota}]}
+  - key: mix-sketchbook
+    remember: {text: "Dejé el cuaderno rojo en el tren y spent the whole evening calling lost property; it was in Puerto Lirio the whole time.", occurred_at: 2026-06-18, lang: es, entities: [{type: Item, name: Red sketchbook}, {type: Place, name: Puerto Lirio}]}
+  - key: mix-pike
+    remember: {text: "Graham me mandó el feedback del libro, mostly good, pero la página siete is still too dark for a bedtime story.", occurred_at: 2026-03-26, lang: en, entities: [{type: Person, name: Graham Pike}, {type: Theme, name: Book deadlines}]}
+  - key: mix-brunch
+    remember: {text: "Brunch con Sofía y su novia, we split a huge tortilla and argued about whether the collective needs a logo or just a good name.", occurred_at: 2025-12-07, lang: en, entities: [{type: Person, name: Sofía Ledesma}]}
+  - key: mix-pilar
+    remember: {text: "La tía Pilar llamó para felicitarme the usual way: three minutes of news about her cats y luego cuarenta de la familia.", occurred_at: 2026-06-26, lang: es, entities: [{type: Person, name: Aunt Pilar}]}
+  - key: mix-lonely
+    remember: {text: "The studio is empty on Fridays desde que Sofía trabaja desde casa, and the quiet makes me hear every pencil scratch.", occurred_at: 2026-06-19, lang: en, entities: [{type: Emotion, name: Loneliness}, {type: Person, name: Sofía Ledesma}]}
+  - key: dist-dentist
+    remember: {text: "El dentista me quitó una muela del juicio y pasé la tarde con un paquete de guisantes congelados pegado a la mejilla.", occurred_at: 2025-03-06, lang: es}
+  - key: dist-train
+    remember: {text: "The regional train stood still for an hour near a field of sunflowers while the conductor apologised in two languages.", occurred_at: 2025-07-29, lang: en}
+  - key: dist-film
+    remember: {text: "Vi una película muda con música en directo en el cine del barrio; la pianista improvisaba y nadie se atrevía a toser.", occurred_at: 2026-02-14, lang: es}
+  - key: dist-bike
+    remember: {text: "Fixed a puncture on the old bicycle by the roadside using a patch kit and a lot of spit.", occurred_at: 2024-06, lang: en}
+  - key: dist-gazpacho
+    remember: {text: "El gazpacho me quedó aguado porque eché hielo en lugar de pan duro; la próxima vez menos agua y más aceite.", occurred_at: 2025-08-11, lang: es}
+  - key: dist-library
+    remember: {text: "Returned a library book on lighthouses three months late and the librarian waived the fine after hearing about the fox.", occurred_at: 2026-03-03, lang: en}
+  - key: dist-haircut
+    remember: {text: "Me corté el flequillo yo sola con las tijeras de la cocina y Lucía dijo que parecía un dibujo de niño.", occurred_at: 2025-04, lang: es}
+  - key: dist-noise
+    remember: {text: "The upstairs neighbour practises the trombone every evening at seven; I have started to recognise the tune and hum along.", occurred_at: 2025-11-10, lang: en}
+  - key: dist-concert
+    remember: {text: "El concierto de la banda del pueblo en la plaza empezó con media hora de retraso porque faltaba el tuba.", occurred_at: 2024-07-20, lang: es}
+  - key: dist-socks
+    remember: {text: "Found one odd sock behind the washing machine, the third this year, and decided to start a collection.", occurred_at: 2026-06-24, lang: en}

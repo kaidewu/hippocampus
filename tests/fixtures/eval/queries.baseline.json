@@ -1,0 +1,541 @@
+{
+  "v": 1,
+  "engine": "sqlite",
+  "queries_sha256": "3c02d04df6244086747fdc447a9cfec53cafca3b3e89c80471330d483c28d890",
+  "corpus_sha256": "3904bbf565761ebed409d1510a7a87edf7b40e76808a7e4e6f781ce8a93a270b",
+  "index_version": "me5s-int8:f80102d3f2a1229f:0b44a9d7b51c3c62|q=\"query: \"|p=\"passage: \"|tok=512|chunk=1200/200/600|node=v1",
+  "as_of_ms": 1782864000000,
+  "counts": {
+    "nodes": 50,
+    "documents": 77,
+    "queries": 48
+  },
+  "overall": {
+    "queries": 48,
+    "node_r10": 1.0,
+    "doc_r10": 1.0,
+    "node_mrr": 0.9875,
+    "doc_mrr": 1.0
+  },
+  "by_category": {
+    "paraphrase": {
+      "queries": 8,
+      "node_r10": 1.0,
+      "doc_r10": null,
+      "node_mrr": 1.0,
+      "doc_mrr": null
+    },
+    "spanish": {
+      "queries": 8,
+      "node_r10": 1.0,
+      "doc_r10": 1.0,
+      "node_mrr": 1.0,
+      "doc_mrr": 1.0
+    },
+    "mixed": {
+      "queries": 8,
+      "node_r10": 1.0,
+      "doc_r10": 1.0,
+      "node_mrr": 0.9375,
+      "doc_mrr": 1.0
+    },
+    "lexicon": {
+      "queries": 8,
+      "node_r10": 1.0,
+      "doc_r10": null,
+      "node_mrr": 1.0,
+      "doc_mrr": null
+    },
+    "entity": {
+      "queries": 8,
+      "node_r10": 1.0,
+      "doc_r10": null,
+      "node_mrr": 1.0,
+      "doc_mrr": null
+    },
+    "document": {
+      "queries": 8,
+      "node_r10": null,
+      "doc_r10": 1.0,
+      "node_mrr": null,
+      "doc_mrr": 1.0
+    }
+  },
+  "by_lang": {
+    "en": {
+      "queries": 20,
+      "node_r10": 1.0,
+      "doc_r10": 1.0,
+      "node_mrr": 1.0,
+      "doc_mrr": 1.0
+    },
+    "es": {
+      "queries": 20,
+      "node_r10": 1.0,
+      "doc_r10": 1.0,
+      "node_mrr": 1.0,
+      "doc_mrr": 1.0
+    },
+    "mixed": {
+      "queries": 8,
+      "node_r10": 1.0,
+      "doc_r10": 1.0,
+      "node_mrr": 0.9375,
+      "doc_mrr": 1.0
+    }
+  },
+  "queries": [
+    {
+      "id": "p1",
+      "category": "paraphrase",
+      "lang": "en",
+      "node_ranks": [
+        1
+      ],
+      "doc_ranks": []
+    },
+    {
+      "id": "p2",
+      "category": "paraphrase",
+      "lang": "en",
+      "node_ranks": [
+        1
+      ],
+      "doc_ranks": []
+    },
+    {
+      "id": "p3",
+      "category": "paraphrase",
+      "lang": "en",
+      "node_ranks": [
+        1
+      ],
+      "doc_ranks": []
+    },
+    {
+      "id": "p4",
+      "category": "paraphrase",
+      "lang": "en",
+      "node_ranks": [
+        1
+      ],
+      "doc_ranks": []
+    },
+    {
+      "id": "p5",
+      "category": "paraphrase",
+      "lang": "en",
+      "node_ranks": [
+        1
+      ],
+      "doc_ranks": []
+    },
+    {
+      "id": "p6",
+      "category": "paraphrase",
+      "lang": "en",
+      "node_ranks": [
+        1
+      ],
+      "doc_ranks": []
+    },
+    {
+      "id": "p7",
+      "category": "paraphrase",
+      "lang": "en",
+      "node_ranks": [
+        1
+      ],
+      "doc_ranks": []
+    },
+    {
+      "id": "p8",
+      "category": "paraphrase",
+      "lang": "en",
+      "node_ranks": [
+        1
+      ],
+      "doc_ranks": []
+    },
+    {
+      "id": "s1",
+      "category": "spanish",
+      "lang": "es",
+      "node_ranks": [
+        1
+      ],
+      "doc_ranks": []
+    },
+    {
+      "id": "s2",
+      "category": "spanish",
+      "lang": "es",
+      "node_ranks": [
+        1
+      ],
+      "doc_ranks": [
+        1
+      ]
+    },
+    {
+      "id": "s3",
+      "category": "spanish",
+      "lang": "es",
+      "node_ranks": [
+        1
+      ],
+      "doc_ranks": []
+    },
+    {
+      "id": "s4",
+      "category": "spanish",
+      "lang": "es",
+      "node_ranks": [
+        1
+      ],
+      "doc_ranks": []
+    },
+    {
+      "id": "s5",
+      "category": "spanish",
+      "lang": "es",
+      "node_ranks": [
+        1
+      ],
+      "doc_ranks": []
+    },
+    {
+      "id": "s6",
+      "category": "spanish",
+      "lang": "es",
+      "node_ranks": [
+        1
+      ],
+      "doc_ranks": []
+    },
+    {
+      "id": "s7",
+      "category": "spanish",
+      "lang": "es",
+      "node_ranks": [
+        1
+      ],
+      "doc_ranks": []
+    },
+    {
+      "id": "s8",
+      "category": "spanish",
+      "lang": "es",
+      "node_ranks": [
+        1
+      ],
+      "doc_ranks": [
+        1
+      ]
+    },
+    {
+      "id": "m1",
+      "category": "mixed",
+      "lang": "mixed",
+      "node_ranks": [
+        1
+      ],
+      "doc_ranks": [
+        1
+      ]
+    },
+    {
+      "id": "m2",
+      "category": "mixed",
+      "lang": "mixed",
+      "node_ranks": [
+        1
+      ],
+      "doc_ranks": [
+        1
+      ]
+    },
+    {
+      "id": "m3",
+      "category": "mixed",
+      "lang": "mixed",
+      "node_ranks": [
+        1
+      ],
+      "doc_ranks": [
+        1
+      ]
+    },
+    {
+      "id": "m4",
+      "category": "mixed",
+      "lang": "mixed",
+      "node_ranks": [
+        1
+      ],
+      "doc_ranks": [
+        1
+      ]
+    },
+    {
+      "id": "m5",
+      "category": "mixed",
+      "lang": "mixed",
+      "node_ranks": [
+        2
+      ],
+      "doc_ranks": [
+        1
+      ]
+    },
+    {
+      "id": "m6",
+      "category": "mixed",
+      "lang": "mixed",
+      "node_ranks": [
+        1
+      ],
+      "doc_ranks": [
+        1
+      ]
+    },
+    {
+      "id": "m7",
+      "category": "mixed",
+      "lang": "mixed",
+      "node_ranks": [
+        1
+      ],
+      "doc_ranks": [
+        1
+      ]
+    },
+    {
+      "id": "m8",
+      "category": "mixed",
+      "lang": "mixed",
+      "node_ranks": [
+        1
+      ],
+      "doc_ranks": [
+        1
+      ]
+    },
+    {
+      "id": "l1",
+      "category": "lexicon",
+      "lang": "es",
+      "node_ranks": [
+        1
+      ],
+      "doc_ranks": []
+    },
+    {
+      "id": "l2",
+      "category": "lexicon",
+      "lang": "es",
+      "node_ranks": [
+        1
+      ],
+      "doc_ranks": []
+    },
+    {
+      "id": "l3",
+      "category": "lexicon",
+      "lang": "es",
+      "node_ranks": [
+        1
+      ],
+      "doc_ranks": []
+    },
+    {
+      "id": "l4",
+      "category": "lexicon",
+      "lang": "en",
+      "node_ranks": [
+        1
+      ],
+      "doc_ranks": []
+    },
+    {
+      "id": "l5",
+      "category": "lexicon",
+      "lang": "es",
+      "node_ranks": [
+        1
+      ],
+      "doc_ranks": []
+    },
+    {
+      "id": "l6",
+      "category": "lexicon",
+      "lang": "es",
+      "node_ranks": [
+        1
+      ],
+      "doc_ranks": []
+    },
+    {
+      "id": "l7",
+      "category": "lexicon",
+      "lang": "es",
+      "node_ranks": [
+        1
+      ],
+      "doc_ranks": []
+    },
+    {
+      "id": "l8",
+      "category": "lexicon",
+      "lang": "es",
+      "node_ranks": [
+        1
+      ],
+      "doc_ranks": []
+    },
+    {
+      "id": "e1",
+      "category": "entity",
+      "lang": "en",
+      "node_ranks": [
+        1
+      ],
+      "doc_ranks": []
+    },
+    {
+      "id": "e2",
+      "category": "entity",
+      "lang": "en",
+      "node_ranks": [
+        1
+      ],
+      "doc_ranks": []
+    },
+    {
+      "id": "e3",
+      "category": "entity",
+      "lang": "en",
+      "node_ranks": [
+        1
+      ],
+      "doc_ranks": []
+    },
+    {
+      "id": "e4",
+      "category": "entity",
+      "lang": "en",
+      "node_ranks": [
+        1
+      ],
+      "doc_ranks": []
+    },
+    {
+      "id": "e5",
+      "category": "entity",
+      "lang": "es",
+      "node_ranks": [
+        1
+      ],
+      "doc_ranks": []
+    },
+    {
+      "id": "e6",
+      "category": "entity",
+      "lang": "es",
+      "node_ranks": [
+        1
+      ],
+      "doc_ranks": []
+    },
+    {
+      "id": "e7",
+      "category": "entity",
+      "lang": "en",
+      "node_ranks": [
+        1
+      ],
+      "doc_ranks": []
+    },
+    {
+      "id": "e8",
+      "category": "entity",
+      "lang": "en",
+      "node_ranks": [
+        1
+      ],
+      "doc_ranks": []
+    },
+    {
+      "id": "d1",
+      "category": "document",
+      "lang": "es",
+      "node_ranks": [],
+      "doc_ranks": [
+        1
+      ]
+    },
+    {
+      "id": "d2",
+      "category": "document",
+      "lang": "en",
+      "node_ranks": [],
+      "doc_ranks": [
+        1
+      ]
+    },
+    {
+      "id": "d3",
+      "category": "document",
+      "lang": "en",
+      "node_ranks": [],
+      "doc_ranks": [
+        1
+      ]
+    },
+    {
+      "id": "d4",
+      "category": "document",
+      "lang": "en",
+      "node_ranks": [],
+      "doc_ranks": [
+        1
+      ]
+    },
+    {
+      "id": "d5",
+      "category": "document",
+      "lang": "es",
+      "node_ranks": [],
+      "doc_ranks": [
+        1
+      ]
+    },
+    {
+      "id": "d6",
+      "category": "document",
+      "lang": "en",
+      "node_ranks": [],
+      "doc_ranks": [
+        1
+      ]
+    },
+    {
+      "id": "d7",
+      "category": "document",
+      "lang": "en",
+      "node_ranks": [],
+      "doc_ranks": [
+        1
+      ]
+    },
+    {
+      "id": "d8",
+      "category": "document",
+      "lang": "es",
+      "node_ranks": [],
+      "doc_ranks": [
+        1
+      ]
+    }
+  ]
+}

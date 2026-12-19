@@ -1,0 +1,50 @@
+# Invented queries for the synthetic corpus. Expectations by node name or corpus key.
+queries:
+  - {id: p1, q: "raising basil and little red fruit in flowerpots out on the terrace", lang: en, category: paraphrase, expect_nodes: [Balcony garden]}
+  - {id: p2, q: "the woman who coaches me; she leads the weekly session in the abandoned tinned-fish factory", lang: en, category: paraphrase, expect_nodes: [Marta Quiroga]}
+  - {id: p3, q: "my sibling who coaches people on the water and resides round the corner", lang: en, category: paraphrase, expect_nodes: [Álvaro Solís]}
+  - {id: p4, q: "overworked tendons, an ache that shoots up the forearm when I hold a pen", lang: en, category: paraphrase, expect_nodes: [Wrist tendinitis]}
+  - {id: p5, q: "aching isolation as my other half is overseas and the rooms are silent", lang: en, category: paraphrase, expect_nodes: [Loneliness]}
+  - {id: p6, q: "homesick for a past era: school breaks at gran's place when everything felt simple", lang: en, category: paraphrase, expect_nodes: [Nostalgia]}
+  - {id: p7, q: "ruptured plumbing that drenched my flat files in the cold season", lang: en, category: paraphrase, expect_nodes: [Studio flood]}
+  - {id: p8, q: "paying for a place of my own would take most of a decade", lang: en, category: paraphrase, expect_nodes: [Studio of her own]}
+  - {id: s1, q: "la abuela que cosía y cocinaba para toda la familia", lang: es, category: spanish, expect_nodes: [Grandma Carmen]}
+  - {id: s2, q: "entrenamiento para cruzar la bahía nadando", lang: es, category: spanish, expect_nodes: [Bay crossing swim], expect_docs: [swim-training]}
+  - {id: s3, q: "dolor en la muñeca al dibujar muchas horas", lang: es, category: spanish, expect_nodes: [Wrist tendinitis]}
+  - {id: s4, q: "la amiga que trabaja de noche en el hospital", lang: es, category: spanish, expect_nodes: [Lucía Bermejo]}
+  - {id: s5, q: "el señor Okafor, ingeniero jubilado dueño del edificio que lo repara todo", lang: es, category: spanish, expect_nodes: [Mr. Okafor]}
+  - {id: s6, q: "tomates y hierbas en macetas del balcón", lang: es, category: spanish, expect_nodes: [Balcony garden]}
+  - {id: s7, q: "ahorrar para tener mi propio local de trabajo", lang: es, category: spanish, expect_nodes: [Studio of her own]}
+  - {id: s8, q: "dinero freelance: declaración trimestral, deducir material de acuarela, caja de zapatos de recibos", lang: es, category: spanish, expect_nodes: [Freelance money], expect_docs: [money-tax]}
+  - {id: m1, q: "the croquetas de la yaya, bechamel overnight", lang: mixed, category: mixed, expect_nodes: [Grandma Carmen], expect_docs: [gm-croquetas]}
+  - {id: m2, q: "la call con Graham about the cover y la entrega", lang: mixed, category: mixed, expect_nodes: [Graham Pike], expect_docs: [book-call]}
+  - {id: m3, q: "nadar en Cala Roja before sunrise", lang: mixed, category: mixed, expect_nodes: [Cala Roja], expect_docs: [swim-dawn]}
+  - {id: m4, q: "my Vespa se paró en la cuesta", lang: mixed, category: mixed, expect_nodes: [Old Vespa], expect_docs: [vespa-ride]}
+  - {id: m5, q: "feria de Puerto Lirio: portfolio, twelve prints and a dummy book", lang: mixed, category: mixed, expect_nodes: [Casa Lirio book fair], expect_docs: [fair-prep]}
+  - {id: m6, q: "Bruno en la feria náutica, la casa tan silent", lang: mixed, category: mixed, expect_nodes: [Bruno Salas], expect_docs: [bruno-away]}
+  - {id: m7, q: "Winter storm: se cortó la carretera and no bread", lang: mixed, category: mixed, expect_nodes: [Winter storm], expect_docs: [storm-road]}
+  - {id: m8, q: "cuaderno rojo lost in the train", lang: mixed, category: mixed, expect_nodes: [Red sketchbook], expect_docs: [mix-sketchbook]}
+  - {id: l1, q: "modo cueva", lang: es, category: lexicon, expect_nodes: [Cave mode]}
+  - {id: l2, q: "bajón dominical", lang: es, category: lexicon, expect_nodes: [Sunday slump]}
+  - {id: l3, q: "yaya", lang: es, category: lexicon, expect_nodes: [Grandma Carmen]}
+  - {id: l4, q: "Sunday slump", lang: en, category: lexicon, expect_nodes: [Sunday slump]}
+  - {id: l5, q: "tía Pilar", lang: es, category: lexicon, expect_nodes: [Aunt Pilar]}
+  - {id: l6, q: "cuaderno rojo", lang: es, category: lexicon, expect_nodes: [Red sketchbook]}
+  - {id: l7, q: "travesía a nado", lang: es, category: lexicon, expect_nodes: [Bay crossing swim]}
+  - {id: l8, q: "la Vespa", lang: es, category: lexicon, expect_nodes: [Old Vespa]}
+  - {id: e1, q: "Lucia Bermejo", lang: en, category: entity, expect_nodes: [Lucía Bermejo]}
+  - {id: e2, q: "Alvaro Solis", lang: en, category: entity, expect_nodes: [Álvaro Solís]}
+  - {id: e3, q: "Sofia Ledesma", lang: en, category: entity, expect_nodes: [Sofía Ledesma]}
+  - {id: e4, q: "Graham Pike", lang: en, category: entity, expect_nodes: [Graham Pike]}
+  - {id: e5, q: "Cala Roja", lang: es, category: entity, expect_nodes: [Cala Roja]}
+  - {id: e6, q: "Mercado Viejo", lang: es, category: entity, expect_nodes: [Mercado Viejo]}
+  - {id: e7, q: "Dr. Ibarra", lang: en, category: entity, expect_nodes: [Dr. Ibarra]}
+  - {id: e8, q: "Tintalume", lang: en, category: entity, expect_nodes: [Tintalume]}
+  - {id: d1, q: "regata de otoño: el barco de Álvaro quedó cuarto de nueve; mareo en la segunda baliza", lang: es, category: document, expect_docs: [sail-regatta]}
+  - {id: d2, q: "scooter only starts on the third kick after the spark plug", lang: en, category: document, expect_docs: [vespa-spring]}
+  - {id: d3, q: "aunt phoned to congratulate me, cats first and family afterwards", lang: en, category: document, expect_docs: [mix-pilar]}
+  - {id: d4, q: "burst pipe in the night, landlord messaged at six, hairdryers on the flat-file drawers", lang: en, category: document, expect_docs: [studio-flood]}
+  - {id: d5, q: "hospital regional: termo de caldo, enfermeras de planta, batas verdes", lang: es, category: document, expect_docs: [lucia-hospital]}
+  - {id: d6, q: "the cheap ink that bleeds through paper from the shop upstairs", lang: en, category: document, expect_docs: [mix-ink]}
+  - {id: d7, q: "Alto Pinar guestbook since 1987, blackberry jam", lang: en, category: document, expect_docs: [pinar-refuge]}
+  - {id: d8, q: "Bruno volvió con turrón y la cara quemada por el viento, cenamos en el suelo", lang: es, category: document, expect_docs: [bruno-return]}

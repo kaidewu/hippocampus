@@ -1,0 +1,86 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "hippocampus.fullname" . }}
+  labels: {{- include "hippocampus.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels: {{- include "hippocampus.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "hippocampus.selectorLabels" . | nindent 8 }}
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: hippocampus
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args:
+            - serve
+            - --cloud
+            - --addr
+            - 0.0.0.0:7474
+            - --data-dir
+            - /data
+            - --model-dir
+            - /opt/hippocampus/model
+            - --admin-password-file
+            - /run/secrets/hippocampus/admin-password
+          {{- if .Values.database.existingSecret }}
+          env:
+            - name: HIPPOCAMPUS_DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.database.existingSecret }}
+                  key: {{ .Values.database.secretKey }}
+          {{- end }}
+          ports:
+            - name: http
+              containerPort: 7474
+          readinessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 5
+          livenessProbe:
+            tcpSocket:
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          {{- with .Values.resources }}
+          resources: {{- toYaml . | nindent 12 }}
+          {{- end }}
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: tmp
+              mountPath: /tmp
+            - name: admin-password
+              mountPath: /run/secrets/hippocampus
+              readOnly: true
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: {{ include "hippocampus.fullname" . }}-data
+        - name: tmp
+          emptyDir: {}
+        - name: admin-password
+          secret:
+            secretName: {{ include "hippocampus.adminSecret" . }}
+            defaultMode: 0400
+            items:
+              - key: {{ .Values.admin.secretKey }}
+                path: admin-password

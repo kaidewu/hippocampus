@@ -1,0 +1,61 @@
+name: Build deb
+
+on:
+  workflow_call:
+    inputs:
+      plan:
+        required: true
+        type: string
+
+jobs:
+  build-deb:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          package_json_file: web/package.json
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22.23.1"
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - name: Build web UI
+        run: pnpm -C web install --frozen-lockfile && pnpm -C web build
+      - name: Install cargo-deb
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y dpkg-dev
+          cargo install cargo-deb --locked --version 3.8.0
+      - name: Build deb
+        env:
+          HIPPOCAMPUS_REQUIRE_WEB: "1"
+        run: cargo deb --locked --profile dist
+      - name: Smoke test
+        run: |
+          dpkg-deb -f target/debian/*.deb Depends | grep -q 'libc6 (>='
+          sudo apt-get install -y ./target/debian/*.deb
+          hippocampus --version
+      - name: Checksum
+        run: |
+          cd target/debian
+          for f in *.deb; do sha256sum "$f" > "$f.sha256"; done
+      - name: Upload deb
+        uses: actions/upload-artifact@v7
+        with:
+          name: artifacts-deb-${{ matrix.arch }}
+          path: |
+            target/debian/*.deb
+            target/debian/*.deb.sha256

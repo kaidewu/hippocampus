@@ -1,0 +1,35 @@
+[workspace]
+members = ["cargo:."]
+
+# Config for 'dist'
+[dist]
+# The preferred dist version to use in CI (Cargo.toml SemVer syntax)
+cargo-dist-version = "0.33.1"
+# CI backends to support
+ci = "github"
+# Target platforms to build apps for (Rust target-triple syntax)
+targets = ["aarch64-apple-darwin", "aarch64-unknown-linux-gnu", "x86_64-unknown-linux-gnu", "x86_64-pc-windows-msvc"]
+# The installers to generate for each app
+installers = ["homebrew"]
+# A GitHub repo to push Homebrew formulas to
+tap = "kaidewu/homebrew-tap"
+publish-jobs = ["./publish-homebrew", "./publish-docker"]
+local-artifacts-jobs = ["./build-deb"]
+github-build-setup = "../build-setup.yml"
+# Which actions to run on pull requests
+pr-run-mode = "skip"
+# Checksums to generate for each App
+checksum = "sha256"
+# Whether +crt-static should be used on msvc
+msvc-crt-static = false
+
+[dist.github-custom-runners]
+global = "ubuntu-24.04"
+aarch64-apple-darwin = "macos-15"
+x86_64-unknown-linux-gnu = "ubuntu-24.04"
+aarch64-unknown-linux-gnu = "ubuntu-24.04-arm"
+x86_64-pc-windows-msvc = "windows-2025"
+
+[dist.github-custom-job-permissions]
+publish-homebrew = { contents = "read" }
+publish-docker = { contents = "read", packages = "write", id-token = "write" }

@@ -1,0 +1,6 @@
+apiVersion: v2
+name: hippocampus
+description: Hippocampus cloud server (single replica, SQLite or external PostgreSQL)
+type: application
+version: 1.0.0
+appVersion: "1.0.0"

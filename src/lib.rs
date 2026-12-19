@@ -1,0 +1,9 @@
+pub mod api;
+pub mod cli;
+pub mod domain;
+pub mod mcp;
+pub mod recall;
+pub mod schemas;
+pub mod services;
+pub mod storage;
+pub mod sync;

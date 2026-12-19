@@ -1,0 +1,22 @@
+image:
+  repository: ghcr.io/kaidewu/hippocampus
+  tag: ""
+  pullPolicy: IfNotPresent
+
+admin:
+  existingSecret: ""
+  secretKey: password
+
+database:
+  existingSecret: ""
+  secretKey: url
+
+persistence:
+  size: 2Gi
+  storageClass: ""
+
+service:
+  type: ClusterIP
+  port: 7474
+
+resources: {}

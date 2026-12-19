@@ -1,0 +1,30 @@
+name: Publish Docker image
+
+on:
+  workflow_call:
+    inputs:
+      plan:
+        required: true
+        type: string
+
+jobs:
+  publish-docker:
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    uses: docker/github-builder/.github/workflows/build.yml@v1.21.0
+    with:
+      output: image
+      push: true
+      file: deploy/Dockerfile
+      platforms: linux/amd64,linux/arm64
+      meta-images: ghcr.io/kaidewu/hippocampus
+      meta-tags: |
+        type=semver,pattern={{version}}
+        type=semver,pattern={{major}}.{{minor}}
+    secrets:
+      registry-auths: |
+        - registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}

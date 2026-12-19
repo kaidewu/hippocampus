@@ -1,0 +1,52 @@
+name: Publish Homebrew formula
+
+on:
+  workflow_call:
+    inputs:
+      plan:
+        required: true
+        type: string
+
+jobs:
+  publish-homebrew:
+    runs-on: ubuntu-24.04
+    env:
+      PLAN: ${{ inputs.plan }}
+      GITHUB_USER: github-actions[bot]
+      GITHUB_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+    steps:
+      - name: Check out the tap
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: true
+          repository: kaidewu/homebrew-tap
+          token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+      - name: Check out the service script
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          path: hippocampus-src
+          sparse-checkout: scripts
+      - name: Fetch homebrew formulae
+        uses: actions/download-artifact@v8
+        with:
+          pattern: artifacts-*
+          path: Formula/
+          merge-multiple: true
+      - name: Inject service block and commit formula
+        run: |
+          git config --global user.name "${GITHUB_USER}"
+          git config --global user.email "${GITHUB_EMAIL}"
+          export PATH="/home/linuxbrew/.linuxbrew/bin:$PATH"
+          brew update
+          for release in $(echo "$PLAN" | jq --compact-output '.releases[] | select([.artifacts[] | endswith(".rb")] | any)'); do
+            filename=$(echo "$release" | jq -r '.artifacts[] | select(endswith(".rb"))')
+            name=${filename%.rb}
+            version=$(echo "$release" | jq -r .app_version)
+            hippocampus-src/scripts/brew-service.sh "Formula/${filename}"
+            brew style --except-cops FormulaAudit/Homepage,FormulaAudit/Desc,FormulaAuditStrict --fix "Formula/${filename}" || true
+            ruby -c "Formula/${filename}"
+            git add "Formula/${filename}"
+            git commit -m "${name} ${version}"
+          done
+          git push

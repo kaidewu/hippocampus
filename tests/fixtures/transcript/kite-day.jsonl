@@ -1,0 +1,18 @@
+{"type":"mode","mode":"x","sessionId":"s"}
+{"type":"user","message":{"role":"user","content":"Invented: plan a kite day with Pia Lund."},"timestamp":"2026-01-02T10:00:00.000Z","sessionId":"s"}
+{"type":"assistant","message":{"id":"m1","content":[{"type":"thinking","thinking":"hidden"}]},"timestamp":"2026-01-02T10:00:01.000Z"}
+{"type":"assistant","message":{"id":"m1","content":[{"type":"text","text":"Sure."}]},"timestamp":"2026-01-02T10:00:02.000Z"}
+{"type":"assistant","message":{"id":"m1","content":[{"type":"tool_use","name":"Bash","input":{"command":"ls\n-la","description":"List files"}}]},"timestamp":"2026-01-02T10:00:03.000Z"}
+{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t","content":"secret output"}]},"toolUseResult":{},"timestamp":"2026-01-02T10:00:04.000Z"}
+{"type":"assistant","message":{"content":[{"type":"tool_use","name":"mcp__x__y"},{"type":"brand_new_block","foo":1},{"type":"text","text":null},"bare string",42]},"timestamp":"not a date"}
+{"type":"user","isMeta":true,"message":{"content":"<local-command-caveat>meta</local-command-caveat>"}}
+{"type":"user","message":{"content":"<command-name>/clear</command-name>"}}
+{"type":"user","isMeta":"yes","message":{"content":[{"type":"image","source":{}},{"type":"text","text":"Look at this."}]},"timestamp":"2026-01-02T10:00:09.000+02:00"}
+{"type":"user","isCompactSummary":true,"message":{"content":"This session is being continued"}}
+{"type":"assistant","message":"not an object"}
+{"type":42}
+[1,2,3]
+{"type":"api-request-blob","message":{"role":"user","content":"BLOBLEAK payload"},"timestamp":"2026-01-02T10:00:30.000Z"}
+{"type":"ai-title","aiTitle":"Kite day plan"}
+{"type":"custom-title","customTitle":"  "}
+{"type":"assistant","message":{"content":[{"type":"text","text":"Done"}]},"timestamp":"2026-01-02T10:01:00.000Z"

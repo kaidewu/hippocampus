@@ -1,0 +1,10 @@
+target
+models
+.git
+docs
+**/graphify-out
+web/node_modules
+.ai
+.claude
+deploy/.env
+web/dist

@@ -1,0 +1,57 @@
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: custom · surface: absolute
+ * paper: #F6F2EB · accent: #A9431F · display: Plus Jakarta Sans · body: Plus Jakarta Sans
+ * nav: glass top bar · signature: the memory search · states: loading, empty, error, full
+ * axes: parchment/sans/persimmon · posture: settled · contrast: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H4 E4 S4 R4 V4 · weakest: E (library, conversations, transcript, node, document and graph screens add four states per region; search adds idle plus four), activity and settings add four states per region; login carries no real data so the four states render from invented fixtures; the graph canvas is the signature and its type, size and motion cues have a table fallback */
+/* Hallmark · waive 7b · surface: absolute in the stamp, gates 40 and 41 pass · locked decision D4.3 wants absolute black canvas for night reading of memory */
+:root {
+  --space-2xs: 4px; --space-xs: 8px; --space-sm: 12px; --space-md: 16px; --space-lg: 24px; --space-xl: 40px; --space-2xl: 64px; --space-3xl: 96px; --space-4xl: 144px;
+  --text-xs: 0.75rem; --text-sm: 0.875rem; --text-md: 1rem; --text-lg: 1.2rem; --text-xl: 1.44rem; --text-2xl: 1.728rem; --text-3xl: 2.074rem;
+  --text-display-s: 1.44rem; --text-display: 1.728rem; --text-section: 1.2rem; --text-title: 1rem; --text-lead: 1rem;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1); --ease-in: cubic-bezier(0.7, 0, 0.84, 0); --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-micro: 120ms; --dur-short: 220ms; --dur-long: 420ms;
+  --container: 1440px; --gutter: 64px; --gap-columns: 32px; --section-gap-s: 120px; --section-gap: 144px; --section-gap-l: 176px;
+  --topbar-h: 3.5rem;
+  --z-base: 1; --z-raised: 10; --z-dropdown: 100; --z-sticky: 200; --z-sticky-nav: 300; --z-modal: 400; --z-toast: 500; --z-tooltip: 600;
+  --font-display: var(--font-body);
+  --font-body: "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-read: "Newsreader Variable", ui-serif, Georgia, serif;
+  --font-outlier: var(--font-body);
+  --text-read: 1.125rem; --leading-read: 1.7; --measure-read: 62ch;
+  --radius-sm: 6px; --radius-md: 10px; --radius-lg: 14px; --radius-card: var(--radius-md); --radius-pill: 999px;
+  --rule-hair: 1px; --shadow-card: 0 8px 24px rgb(0 0 0 / 0.12);
+  --tracking-display: -0.02em;
+  --glass-blur: blur(18px) saturate(140%);
+  --node-1: #D96B43; --node-2: #3B9B8E; --node-3: #D49A2A; --node-4: #7A8F4E; --node-5: #C45A72; --node-6: #5285B5;
+  --color-paper: #F6F2EB; --color-paper-2: #EFE9DF; --color-paper-3: #FBF8F3;
+  --glass-fill: #FBF8F3CC; --glass-edge: #D8CFC266; --glass-highlight: #FFFFFF99;
+  --color-ink: #221D18; --color-ink-2: #5E5347; --color-muted: #5E5347;
+  --color-accent: #A9431F; --color-accent-ink: #FFFFFF;
+  --color-accent-2: #1C6F64; --color-focus: #1C6F64;
+  --color-rule: #E0D7CA; --graph-edge: #C9BFAF;
+  --color-error: #9B2C2C;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-paper: #000000; --color-paper-2: #0E1110; --color-paper-3: #161A18;
+    --glass-fill: #161A18D1; --glass-edge: #2A302D80; --glass-highlight: #FFFFFF1F;
+    --color-ink: #EBF0EC; --color-ink-2: #A3B0A9; --color-muted: #A3B0A9;
+    --color-accent: #E06D44; --color-accent-ink: #000000;
+    --color-accent-2: #45B3A4; --color-focus: #45B3A4;
+    --color-rule: #1F2422; --graph-edge: #2A302D;
+    --color-error: #F2897C;
+  }
+}
+.glass {
+  background: var(--glass-fill);
+  border: var(--rule-hair) solid var(--glass-edge);
+  box-shadow: inset 0 1px 0 var(--glass-highlight);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass { background: var(--color-paper-3); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .glass { background: var(--color-paper-3); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
