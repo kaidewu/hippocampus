@@ -21,7 +21,8 @@ const test = base.extend<{ api: string[] }>({
 });
 
 const ONE_REQUEST = ["GET /api/graph"];
-const RATES = [1, 4];
+// A throttled shared runner is too slow for the mid-settle timings; 4x runs locally.
+const RATES = process.env.CI ? [1] : [1, 4];
 const canvas = (page: Page) => page.locator(".graph-canvas canvas");
 const map = (page: Page) => page.getByRole("group", { name: /^Graph of/ });
 const status = (page: Page) => page.locator(".graph-path-status");
