@@ -20,7 +20,7 @@ use self::instructions::INSTRUCTIONS;
 use crate::services::{MemoryService, RecallService, ServiceError};
 
 const REMEMBER_DESC: &str = "Save what the user shared. Pass their words verbatim in `text`, and \
-list the people, places, themes and other entities it mentions with English names and summaries. \
+list the people, places, themes and other entities it mentions with Spanish names and summaries. \
 Link entities with lowercase slug types such as friend_of. Returns the document and node handles \
 (d:..., n:...). Re-sending the same text is safe; entities are matched by name, alias or handle. `possible duplicates` lists similar existing \
 nodes; they are never merged, reuse the existing handle via `ref` if it is the same thing.";
@@ -34,7 +34,7 @@ node, the persona sections with their `rev`, and the full lexicon of the user's 
 (\"expression\" → meaning: summary). At most 20,000 chars: when it is over, persona sections are cut \
 first and listed as omitted; open one with `read(\"p:<section>\")`. No arguments.";
 
-const UPDATE_PERSONA_DESC: &str = "Replace one persona section with a merged, condensed English text \
+const UPDATE_PERSONA_DESC: &str = "Replace one persona section with a merged, condensed Spanish text \
 (max 1,500 chars; never append). `section`: identity, ideology_values, tastes_likes, \
 dislikes_boundaries or communication_patterns; `profile` is user-only. `base_rev`: the section's \
 `rev` from `brief` or `read`. If the section changed since that rev, nothing is written and the \

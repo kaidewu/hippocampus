@@ -1,6 +1,6 @@
 [package]
 name = "hippocampus"
-version = "1.2.0"
+version = "1.2.1"
 description = "Local-first personal memory with semantic recall, an MCP server and a web UI"
 repository = "https://github.com/kaidewu/hippocampus"
 homepage = "https://github.com/kaidewu/hippocampus#readme"

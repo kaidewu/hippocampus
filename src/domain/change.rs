@@ -9,6 +9,7 @@ use super::types::{
 
 pub const PAYLOAD_V: u8 = 1;
 pub const REDACT_V: u8 = 2;
+pub const RENAME_V: u8 = 2;
 pub const SCRUBBED_PAYLOAD: &str = "null";
 
 #[derive(Debug, thiserror::Error)]
@@ -21,6 +22,7 @@ pub enum ChangeError {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum StampField {
+    Name,
     Summary,
     Note,
     Content,
@@ -32,6 +34,7 @@ pub enum StampField {
 impl StampField {
     pub fn as_str(&self) -> &'static str {
         match self {
+            StampField::Name => "name",
             StampField::Summary => "summary",
             StampField::Note => "note",
             StampField::Content => "content",
@@ -72,6 +75,8 @@ pub struct NodeCreate {
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct NodeFields {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub summary: Option<String>,
 }
@@ -356,7 +361,7 @@ impl Change {
         let supported = if op == "redact" {
             v == PAYLOAD_V || v == REDACT_V
         } else {
-            v == PAYLOAD_V
+            v == PAYLOAD_V || (entity == "node" && op == "update" && v == RENAME_V)
         };
         if !supported {
             return Err(unsupported(v));
@@ -398,8 +403,9 @@ impl Change {
             Change::NodeCreate(_, p) => later(p.summary.is_some(), StampField::Summary)
                 .into_iter()
                 .collect(),
-            Change::NodeUpdate(_, p) => later(p.set.summary.is_some(), StampField::Summary)
+            Change::NodeUpdate(_, p) => later(p.set.name.is_some(), StampField::Name)
                 .into_iter()
+                .chain(later(p.set.summary.is_some(), StampField::Summary))
                 .collect(),
             Change::DocumentCreate(..) | Change::BlobCreate(..) => create.into_iter().collect(),
             Change::EdgeCreate(_, p) => create
@@ -494,6 +500,7 @@ mod tests {
         let set = NodeSet {
             v: PAYLOAD_V,
             set: NodeFields {
+                name: None,
                 summary: Some("Friend".into()),
             },
         };
@@ -706,6 +713,7 @@ mod tests {
         let set = NodeSet {
             v: PAYLOAD_V,
             set: NodeFields {
+                name: None,
                 summary: Some("x".into()),
             },
         };
@@ -731,6 +739,7 @@ mod tests {
                 NodeSet {
                     v: PAYLOAD_V,
                     set: NodeFields {
+                        name: None,
                         summary: Some("x".into()),
                     },
                 },
@@ -924,10 +933,23 @@ mod tests {
 
     #[test]
     fn other_ops_v2_unsupported() {
-        for (entity, op) in KNOWN.iter().filter(|(_, op)| *op != "redact") {
+        for (entity, op) in KNOWN
+            .iter()
+            .filter(|k| k.1 != "redact" && **k != ("node", "update"))
+        {
             let got = Change::from_parts(entity, op, A, r#"{"v":2}"#);
             assert!(matches!(got, Err(ChangeError::Unsupported { v: 2, .. })));
         }
+    }
+
+    #[test]
+    fn rename_is_v2_update() {
+        let got = Change::from_parts("node", "update", A, r#"{"v":2,"set":{"name":"Alerce"}}"#);
+        assert!(
+            matches!(got, Ok(Change::NodeUpdate(_, p)) if p.set.name.as_deref() == Some("Alerce"))
+        );
+        let v3 = Change::from_parts("node", "update", A, r#"{"v":3,"set":{}}"#);
+        assert!(matches!(v3, Err(ChangeError::Unsupported { v: 3, .. })));
     }
 
     #[test]

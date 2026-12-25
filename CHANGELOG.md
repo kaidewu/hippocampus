@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.2.1 - 2026-12-25
+
+Stored memory can now be in Spanish. There is no schema migration. Upgrade the cloud server
+and every device before renaming anything: 1.2.0 refuses the new change version.
+
+### Added
+
+- `hippocampus migrate text <file.jsonl> [--dry-run]` replaces names, summaries and notes in
+  place as normal synced changes. A renamed page keeps its old name as an alias. Stop the
+  service first.
+- Page renames sync between devices and the cloud (change version 2).
+
+### Changed
+
+- Names, summaries, notes and persona are written in Spanish. The server no longer rejects
+  non-English text, and the MCP instructions ask for Spanish. The web UI stays in English.
+
 ## 1.2.0 - 2026-12-25
 
 The cloud web UI becomes a personal memory wiki. There is no schema migration and no new

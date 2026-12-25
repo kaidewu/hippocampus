@@ -113,6 +113,23 @@ impl WriteTx for SqliteWriteTx {
         Ok(())
     }
 
+    async fn set_node_name(
+        &mut self,
+        id: Uuid,
+        name: &str,
+        norm: &str,
+        at_ms: i64,
+    ) -> Result<(), StorageError> {
+        sqlx::query("UPDATE nodes SET name = ?2, name_norm = ?3, updated_at = ?4 WHERE id = ?1")
+            .bind(id)
+            .bind(name)
+            .bind(norm)
+            .bind(at_ms)
+            .execute(&mut *self.tx)
+            .await?;
+        Ok(())
+    }
+
     async fn set_node_summary(
         &mut self,
         id: Uuid,

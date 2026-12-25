@@ -11,6 +11,7 @@ mod forget_conversation;
 mod graph;
 pub mod indexer;
 pub mod library;
+pub mod localize;
 pub mod lockout;
 mod losers;
 pub mod memory;
@@ -35,6 +36,7 @@ pub use capture::{CaptureOutcome, CaptureService, Captured, DrainReport, spool_d
 pub use eval::{DocKeys, EvalError, EvalMeta, EvalRun, EvalService, check_identity};
 pub use indexer::{Indexer, PassReport};
 pub use library::LibraryService;
+pub use localize::LocalizeError;
 pub use lockout::Lockout;
 pub use memory::{MemoryService, ServiceError};
 pub use recall::RecallService;

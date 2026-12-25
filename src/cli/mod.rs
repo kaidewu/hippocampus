@@ -122,6 +122,8 @@ pub enum CliError {
     #[error(transparent)]
     Migrate(#[from] crate::services::migrate::MigrateError),
     #[error(transparent)]
+    Localize(#[from] crate::services::LocalizeError),
+    #[error(transparent)]
     Eval(#[from] EvalError),
     #[error("recall regressed: {0} metrics dropped more than 0.02")]
     Regressed(usize),

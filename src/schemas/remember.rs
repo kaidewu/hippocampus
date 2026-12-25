@@ -35,12 +35,12 @@ pub struct EntityInput {
     /// Routine, Health, Item or Brand.
     #[serde(rename = "type")]
     pub node_type: String,
-    /// Canonical English name; required without `ref`.
+    /// Canonical Spanish name; required without `ref`.
     pub name: Option<String>,
     /// Other names, in any language.
     #[serde(default)]
     pub aliases: Vec<String>,
-    /// English summary that replaces the stored one; condense, never append.
+    /// Spanish summary that replaces the stored one; condense, never append.
     pub summary: Option<String>,
 }
 
@@ -54,7 +54,7 @@ pub struct LinkInput {
     pub edge_type: String,
     /// Entity name, alias or node handle.
     pub to: String,
-    /// Short English note about the link.
+    /// Short Spanish note about the link.
     pub note: Option<String>,
 }
 

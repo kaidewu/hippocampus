@@ -1,7 +1,8 @@
 use crate::replica;
 
 use hippocampus::domain::change::{
-    EdgeCreate, NodeAddAlias, NodeCreate, NodeFields, NodeMerge, NodeSet, PAYLOAD_V, Redact,
+    EdgeCreate, NodeAddAlias, NodeCreate, NodeFields, NodeMerge, NodeSet, PAYLOAD_V, RENAME_V,
+    Redact,
 };
 use hippocampus::domain::{
     Change, ChangeRecord, EdgeType, NodeType, RedactTarget, edge_id, handle_key,
@@ -28,6 +29,7 @@ fn node(cid: u128, id: u128, d: &str, ms: u64, t: NodeType, name: &str) -> Chang
 
 fn summary(cid: u128, id: u128, d: &str, ms: u64, s: &str) -> ChangeRecord {
     let set = NodeFields {
+        name: None,
         summary: Some(s.into()),
     };
     let p = NodeSet { v: PAYLOAD_V, set };
@@ -161,6 +163,39 @@ async fn merge_converges_in_every_order() {
         .await
         .unwrap();
     assert_eq!(hit[0].id, uid(100));
+}
+
+fn rename(cid: u128, d: &str, ms: u64, id: u128, name: &str) -> ChangeRecord {
+    let set = NodeFields {
+        name: Some(name.to_owned()),
+        summary: None,
+    };
+    let p = NodeSet { v: RENAME_V, set };
+    rec(cid, d, ms, 0, Change::NodeUpdate(uid(id), p))
+}
+
+#[tokio::test]
+async fn renames_and_merge_converge_on_the_survivor_name() {
+    // A rename and the alias keeping the old name travel together, in that order.
+    let merged = vec![merge(10, "a", 5_000, 200, 100)];
+    let renamed = vec![
+        rename(11, "b", 5_100, 100, "Alfarería"),
+        alias(12, 100, "b", 5_101, "Pottery"),
+        rename(13, "b", 5_200, 200, "Cerámica"),
+        alias(14, 200, "b", 5_201, "Ceramics"),
+    ];
+    let mut dumps = Vec::new();
+    for ops in [[&merged, &renamed], [&renamed, &merged]] {
+        let r = Replica::open().await;
+        r.apply(&base()).await.unwrap();
+        for c in ops.into_iter().flatten() {
+            r.apply(std::slice::from_ref(c)).await.unwrap();
+        }
+        assert_eq!(q(&r, LIVE).await, ["Alfarería", "Ivo Lind"]);
+        assert_eq!(q(&r, ALIASES).await, ["Cerámica", "Ceramics", "Pottery"]);
+        dumps.push(r.dump().await);
+    }
+    all_equal(&dumps);
 }
 
 #[tokio::test]

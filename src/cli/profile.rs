@@ -154,9 +154,6 @@ fn profile_error(status: u16, text: &str) -> CliError {
         (422, "too_long") => CliError::ProfileRejected(format!(
             "the profile is over {PROFILE_CAP} characters; shorten it"
         )),
-        (422, "not_english") => {
-            CliError::ProfileRejected("the profile must be written in English".into())
-        }
         (422, "unsupported") => CliError::Profile(
             "the service does not support this request; update hippocampus".into(),
         ),

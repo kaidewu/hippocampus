@@ -84,8 +84,7 @@ impl MemoryService {
         let mut issues = Issues::default();
         let section = issues.take("section", parse_section(&input.section));
         let content = normalize_text(&input.content);
-        let checked =
-            check_persona(&content).and_then(|()| self.english.check("content", &content));
+        let checked = check_persona(&content);
         issues.check("content", checked);
         let base = issues.take("base_rev", parse_base(&input.base_rev));
         match (section, base, issues.0.is_empty()) {
@@ -208,8 +207,7 @@ impl MemoryService {
         }
         let mut issues = Issues::default();
         let content = normalize_text(&input.content);
-        let checked =
-            check_persona(&content).and_then(|()| self.english.check("content", &content));
+        let checked = check_persona(&content);
         issues.check("content", checked);
         let base = issues.take("base_rev", parse_base(&input.base_rev));
         let Some(base) = base.filter(|_| issues.0.is_empty()) else {

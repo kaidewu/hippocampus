@@ -34,6 +34,7 @@ fn summary(n: u128, node_n: u128, device: &str, text: &str) -> WireChange {
     let payload = NodeSet {
         v: PAYLOAD_V,
         set: NodeFields {
+            name: None,
             summary: Some(text.to_owned()),
         },
     };

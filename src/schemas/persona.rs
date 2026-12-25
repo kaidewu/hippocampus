@@ -9,7 +9,7 @@ use crate::domain::PersonaSection;
 pub struct UpdatePersonaInput {
     /// identity, ideology_values, tastes_likes, dislikes_boundaries or communication_patterns.
     pub section: String,
-    /// Full new English text of the section, max 1,500 chars. Replaces the stored text.
+    /// Full new Spanish text of the section, max 1,500 chars. Replaces the stored text.
     pub content: String,
     /// The section's `rev` from `brief` or `read`.
     pub base_rev: String,

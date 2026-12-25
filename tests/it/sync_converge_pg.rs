@@ -3,6 +3,7 @@ use crate::replica;
 
 use common::engines::PgEngine;
 use common::{TestCloud, cloud_link, device_token, ms_timing, spawn_cloud_on, sync_service_with};
+use hippocampus::schemas::{LocalizeEdit, LocalizeField};
 use hippocampus::services::SyncService;
 use hippocampus::storage::Storage;
 use hippocampus::storage::blob::BlobStore;
@@ -106,5 +107,37 @@ async fn sqlite_devices_converge_through_pg_cloud() {
     assert_eq!(a.r.dump().await, b.r.dump().await);
     let (ids_cloud, _) = view_of(cloud.storage.as_ref()).await;
     assert_eq!(ids_a, ids_cloud);
+    cloud.shutdown.cancel();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs HIPPOCAMPUS_TEST_PG_URL"]
+async fn rename_reaches_pg_cloud_and_other_device() {
+    let Some(engine) = PgEngine::create().await else {
+        return;
+    };
+    let dir = tempfile::tempdir().unwrap();
+    let cloud = spawn_cloud_on(&engine, dir.path()).await;
+    let a = join(&cloud, "laptop").await;
+    let b = join(&cloud, "phone").await;
+    a.r.remember(json!({"entities": [{"type": "Theme", "name": "Anxiety"}]}))
+        .await;
+    let (ids, _) = a.view().await;
+    let edit = LocalizeEdit {
+        field: LocalizeField::Name,
+        id: ids[0],
+        text: "Ansiedad".to_owned(),
+    };
+    a.r.memory.localize(&[edit], false).await.unwrap();
+
+    a.cycle().await;
+    b.cycle().await;
+
+    let (_, cards_a) = a.view().await;
+    let (_, cards_cloud) = view_of(cloud.storage.as_ref()).await;
+    assert!(cards_cloud[0].contains("Ansiedad"));
+    assert!(cards_cloud[0].contains("Anxiety"));
+    assert_eq!(a.r.dump().await, b.r.dump().await);
+    assert_eq!(cards_a, b.view().await.1);
     cloud.shutdown.cancel();
 }

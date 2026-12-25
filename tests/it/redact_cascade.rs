@@ -162,6 +162,7 @@ async fn cascade_converges_in_every_interleaving() {
     let summary = NodeSet {
         v: PAYLOAD_V,
         set: NodeFields {
+            name: None,
             summary: Some(format!("{CANARY} late summary")),
         },
     };

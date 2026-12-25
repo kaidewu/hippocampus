@@ -257,7 +257,6 @@ impl MemoryService {
         let summary = e.summary.as_deref().map(str::trim).map(str::to_owned);
         if let Some(s) = &summary {
             issues.check(at("summary"), check_summary(s));
-            issues.check(at("summary"), self.english.check("summary", s));
         }
         PlannedEntity {
             key,
@@ -281,7 +280,6 @@ impl MemoryService {
         let note = l.note.as_deref().map(str::trim).map(str::to_owned);
         if let Some(n) = &note {
             issues.check(format!("links[{j}].note"), check_note(n));
-            issues.check(format!("links[{j}].note"), self.english.check("note", n));
         }
         let (from, to) = (from?, to?);
         let same = match (&from, &to) {
@@ -440,17 +438,6 @@ impl MemoryService {
             return Err(ServiceError::Invalid(issues.0));
         }
         let nodes: Vec<Resolved> = slots.into_iter().flatten().collect();
-        for (i, r) in nodes.iter().enumerate() {
-            if r.new && !r.node_type.proper_name() {
-                issues.check(
-                    format!("entities[{i}].name"),
-                    self.english.check("name", &r.name),
-                );
-            }
-        }
-        if !issues.0.is_empty() {
-            return Err(ServiceError::Invalid(issues.0));
-        }
         Ok(Resolution { nodes, links })
     }
 
@@ -573,6 +560,7 @@ impl MemoryService {
                 NodeSet {
                     v: PAYLOAD_V,
                     set: NodeFields {
+                        name: None,
                         summary: Some(s.clone()),
                     },
                 },

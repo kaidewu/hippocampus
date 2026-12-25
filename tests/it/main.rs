@@ -31,6 +31,7 @@ mod http_guard;
 mod indexer;
 mod init;
 mod local_api;
+mod localize;
 mod mcp_e2e;
 mod memory_service;
 mod merge_apply;

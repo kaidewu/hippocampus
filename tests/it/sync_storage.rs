@@ -555,6 +555,7 @@ async fn group_changes_returns_node_and_incident_edge_changes_in_seq_order() {
         NodeSet {
             v: PAYLOAD_V,
             set: NodeFields {
+                name: None,
                 summary: Some("s".into()),
             },
         },

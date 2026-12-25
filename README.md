@@ -137,7 +137,7 @@ covered in [`deploy/README.md`](deploy/README.md).
 ### `cargo install --git`
 
 ```sh
-cargo install --git https://github.com/kaidewu/hippocampus --tag v1.2.0 --locked hippocampus
+cargo install --git https://github.com/kaidewu/hippocampus --tag v1.2.1 --locked hippocampus
 ```
 
 Requirements: Rust **1.94** or newer; a C/C++ toolchain (`g++` on Debian/Ubuntu, Xcode Command Line
@@ -240,7 +240,7 @@ If the embedding model is not installed, recall falls back to full-text search o
 - Derived, local-only: FTS tables, embeddings, the in-memory recall index.
 - Node types (closed set): Self, Person, Place, Event, Theme, Emotion, Goal, OpenThread, Value, Term, Routine, Health, Item, Brand.
 - IDs are UUIDv7 (edges and documents use deterministic UUIDv5); agents see short git-style handles.
-- Structured fields are in English; aliases in both languages; documents are kept verbatim with their language.
+- Structured fields are in Spanish; aliases in both languages; documents are kept verbatim with their language.
 
 </details>
 

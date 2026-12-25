@@ -339,8 +339,6 @@ async fn validation_codes_and_nothing_written() {
     .await;
     seed_handles(&f).await;
     let baseline = count(&f.pool, "changes").await;
-    let spanish =
-        "Es una amiga cercana desde la universidad y trabaja como enfermera en el hospital.";
     let cases: Vec<(Value, &str, ErrorCode)> = vec![
         (
             json!({"entities": [{"type": "Persn", "name": "X Y"}]}),
@@ -351,16 +349,6 @@ async fn validation_codes_and_nothing_written() {
             json!({"entities": [{"type": "Theme", "name": "Anxiety", "summary": "word ".repeat(401)}]}),
             "entities[0].summary",
             ErrorCode::TooLong,
-        ),
-        (
-            json!({"entities": [{"type": "Theme", "name": "Anxiety", "summary": spanish}]}),
-            "entities[0].summary",
-            ErrorCode::NotEnglish,
-        ),
-        (
-            json!({"entities": [{"type": "Theme", "name": "Ansiedad cronica del trabajo diario"}]}),
-            "entities[0].name",
-            ErrorCode::NotEnglish,
         ),
         (
             json!({"text": TEXT, "kind": "analysis"}),

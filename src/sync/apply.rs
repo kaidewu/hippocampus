@@ -265,6 +265,9 @@ impl Applier<'_> {
                 }
             }
             Change::NodeUpdate(id, p) => {
+                if let Some(name) = &p.set.name {
+                    self.set_name(*id, name, &stamp, cid).await?;
+                }
                 if let Some(summary) = &p.set.summary {
                     self.set_summary(*id, summary, &stamp, cid).await?;
                 }
@@ -318,6 +321,31 @@ impl Applier<'_> {
                 }
             }
             _ => self.effect_rest(rec, &stamp).await?,
+        }
+        Ok(())
+    }
+
+    async fn set_name(
+        &mut self,
+        id: Uuid,
+        name: &str,
+        stamp: &Stamp,
+        cid: Uuid,
+    ) -> Result<(), ApplyError> {
+        let Ref::Live(node) = self.node_ref(id, cid).await? else {
+            return Ok(());
+        };
+        if self
+            .tx
+            .claim(id, StampField::Name, stamp, StampRule::Later)
+            .await?
+        {
+            let (norm, at_ms) = (fold(name), stamp.hlc.ms as i64);
+            self.tx.set_node_name(id, name, &norm, at_ms).await?;
+            // A merged node keeps the survivor's name; its own new name stays findable.
+            if node != id && self.name_norm_of(node).await?.as_deref() != Some(norm.as_str()) {
+                self.tx.upsert_alias(node, name, &norm, at_ms).await?;
+            }
         }
         Ok(())
     }

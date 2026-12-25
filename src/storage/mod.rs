@@ -734,6 +734,13 @@ pub trait WriteTx: Send {
     async fn node_summary(&mut self, id: Uuid) -> Result<Option<String>, StorageError>;
     async fn alias_norms(&mut self, node_id: Uuid) -> Result<Vec<String>, StorageError>;
     async fn insert_node(&mut self, n: &NewNode) -> Result<(), StorageError>;
+    async fn set_node_name(
+        &mut self,
+        id: Uuid,
+        name: &str,
+        norm: &str,
+        at_ms: i64,
+    ) -> Result<(), StorageError>;
     async fn set_node_summary(
         &mut self,
         id: Uuid,

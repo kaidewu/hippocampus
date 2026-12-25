@@ -8,7 +8,7 @@ use super::CliError;
 use super::config::{ConfigError, ConfigFile};
 use super::logging::init_logging;
 use crate::domain::{AGENT_K_MARKER, EnglishCheck};
-use crate::schemas::{MigrationReport, ReasonCount};
+use crate::schemas::{LocalizeEdit, MigrationReport, ReasonCount};
 use crate::services::migrate::{MigrateError, plan, read_agent_k};
 use crate::services::{MemoryService, SemanticService};
 use crate::storage::blob::BlobStore;
@@ -21,6 +21,20 @@ pub enum MigrateCmd {
     /// Import the agent-k memory (nodes, edges, documents, originals, persona,
     /// conversations, blobs, attachments) once.
     AgentK(AgentKArgs),
+    /// Replace names, summaries and notes from a JSONL file (the service must be stopped).
+    Text(TextArgs),
+}
+
+#[derive(Debug, Args)]
+pub struct TextArgs {
+    /// One `{"field": "name"|"summary"|"note", "id": "...", "text": "..."}` per line.
+    pub file: PathBuf,
+    /// Report what would change; write nothing.
+    #[arg(long)]
+    pub dry_run: bool,
+    /// Target database (default: the service database).
+    #[arg(long)]
+    pub db: Option<PathBuf>,
 }
 
 #[derive(Debug, Args)]
@@ -44,7 +58,10 @@ pub fn run_with(
     cmd: MigrateCmd,
     config_file: impl FnOnce() -> Result<ConfigFile, ConfigError>,
 ) -> Result<(), CliError> {
-    let MigrateCmd::AgentK(args) = cmd;
+    let args = match cmd {
+        MigrateCmd::AgentK(args) => args,
+        MigrateCmd::Text(args) => return text(args, config_file),
+    };
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()?;
@@ -87,6 +104,40 @@ pub fn run_with(
     })?;
     print!("{}", report_text(&report));
     println!("start the service (hippocampus serve) to build embeddings");
+    Ok(())
+}
+
+fn text(
+    args: TextArgs,
+    config_file: impl FnOnce() -> Result<ConfigFile, ConfigError>,
+) -> Result<(), CliError> {
+    let edits = std::fs::read_to_string(&args.file)?
+        .lines()
+        .filter(|l| !l.trim().is_empty())
+        .map(serde_json::from_str::<LocalizeEdit>)
+        .collect::<Result<Vec<_>, _>>()?;
+    let db = match args.db {
+        Some(db) => db,
+        None => config_file()?.load_or_default()?.db_path()?,
+    };
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()?;
+    let report = runtime.block_on(async {
+        let storage = Arc::new(SqliteStorage::open(&db).await?);
+        let dynamic: Arc<dyn Storage> = storage.clone();
+        let memory = MemoryService::open(dynamic, Arc::new(SemanticService::off())).await?;
+        let report = memory.localize(&edits, args.dry_run).await;
+        storage.close().await;
+        Ok::<_, CliError>(report?)
+    })?;
+    println!(
+        "{}changed {}, unchanged {}, name collisions on lines {:?}",
+        if report.dry_run { "dry run: " } else { "" },
+        report.changed,
+        report.unchanged,
+        report.collisions
+    );
     Ok(())
 }
 

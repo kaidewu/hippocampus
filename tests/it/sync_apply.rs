@@ -36,6 +36,7 @@ fn summary(cid: u128, id: u128, device: &str, ms: u64, text: &str) -> ChangeReco
     let p = NodeSet {
         v: PAYLOAD_V,
         set: NodeFields {
+            name: None,
             summary: Some(text.to_owned()),
         },
     };
@@ -171,6 +172,7 @@ async fn scalar_lww_by_hlc_then_device() {
             NodeSet {
                 v: PAYLOAD_V,
                 set: NodeFields {
+                    name: None,
                     summary: Some("Remote but old.".to_owned()),
                 },
             },

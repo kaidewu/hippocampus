@@ -215,12 +215,6 @@ async fn rejections_write_nothing() {
         rejected(&f, "identity", " \n ", ZERO).await,
         [cont(ErrorCode::Empty)]
     );
-    let spanish = "Me gusta mucho pasear por la ciudad con mis amigos los fines de semana, \
-                   y siempre busco lugares tranquilos donde podamos conversar sin prisa.";
-    assert_eq!(
-        rejected(&f, "identity", spanish, ZERO).await,
-        [cont(ErrorCode::NotEnglish)]
-    );
     for bad in ["abc", "0"] {
         assert_eq!(
             rejected(&f, "identity", "Text.", bad).await,
@@ -477,14 +471,6 @@ async fn write_profile_too_long_rejected() {
         profile_rejected(&f, &"a".repeat(1_501)).await,
         ErrorCode::TooLong
     );
-}
-
-#[tokio::test]
-async fn write_profile_spanish_rejected() {
-    let f = fixture().await;
-    let spanish = "Me gusta mucho pasear por la ciudad con mis amigos los fines de semana, \
-                   y siempre busco lugares tranquilos donde podamos conversar sin prisa.";
-    assert_eq!(profile_rejected(&f, spanish).await, ErrorCode::NotEnglish);
 }
 
 #[tokio::test]

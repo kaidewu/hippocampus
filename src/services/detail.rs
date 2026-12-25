@@ -374,6 +374,7 @@ mod tests {
                 NodeSet {
                     v,
                     set: NodeFields {
+                        name: None,
                         summary: summary.map(str::to_owned),
                     },
                 },
