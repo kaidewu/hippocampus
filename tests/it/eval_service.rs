@@ -391,3 +391,31 @@ async fn snapshot_of_a_missing_source_is_not_found() {
         other => panic!("expected Io NotFound, got {other:?}"),
     }
 }
+
+#[tokio::test]
+async fn long_documents_over_the_budget_are_not_visible() {
+    let mut corpus = String::from("as_of: 2026-07-01\nentries:\n");
+    let mut keys = Vec::new();
+    for i in 0..45 {
+        let text = format!("lantern entry{i} {}", "quiet ".repeat(1_000));
+        corpus.push_str(&format!(
+            "  - key: long-{i}\n    remember: {{text: \"{text}\", occurred_at: 2026-06-10, lang: en}}\n"
+        ));
+        keys.push(format!("long-{i}"));
+    }
+    let env = seeded(&corpus).await.unwrap();
+    let yaml = format!(
+        "queries:\n  - {{id: q1, q: \"lantern\", lang: en, category: document, expect_docs: [{}]}}\n",
+        keys.join(", ")
+    );
+    let run = run_at(&env, &yaml, AS_OF_2026).await.unwrap();
+    let result = &run.results[0];
+    let ranked = result.doc_ranks.iter().flatten().count() as u32;
+    let output = result.output.clone().unwrap();
+    assert!(output.visible > 0 && output.visible < ranked, "{output:?}");
+    assert!(
+        output.detail > 0 && output.detail < output.visible,
+        "{output:?}"
+    );
+    assert!(output.chars <= 20_000, "{output:?}");
+}

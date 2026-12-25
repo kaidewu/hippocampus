@@ -214,8 +214,8 @@ Run `hippocampus --help` for details.
 | Tool | What it does |
 |---|---|
 | `brief()` | Compact overview of the user to start a session |
-| `recall(query, focus?, max_chars)` | Hybrid search over memory, returned as compact text within a character budget |
-| `read(handle, offset?)` | Read a node or document by short handle (e.g. `n:7kq2m9`, `d:x4b8tq`) |
+| `recall(query, focus?, max_chars)` | Hybrid search over memory: the best matches in detail and further ones as one line each under `## more`, within a character budget (default 20k). A `## more` line is partial; open it with `read` |
+| `read(handle, offset?)` | Read a node or document by short handle (e.g. `n:7kq2m9`, `d:x4b8tq`). Long node cards come in pages of up to 10,000 characters and documents in pages of 20,000; continue with `offset` |
 | `remember{…}` | Atomically store a document with its entities and links |
 | `update_persona(section, content, base_rev)` | Edit a persona section with optimistic concurrency |
 
@@ -229,7 +229,7 @@ detection and a `client` stamp on every write.
 3. **Fusion.** Weighted reciprocal rank fusion (vector 1.0, FTS 0.3, k = 60).
 4. **Graph expansion.** Up to 2 hops, never through `Self` or through nodes with degree above 25.
 5. **Scoring.** Document score = relevance + graph + recency (180-day half-life), with a relevance floor.
-6. **Output.** Compact text within a budget (default 40k chars, max 48k, below Claude Code's 50k file-spill threshold). An `omitted` list names relevant items that did not fit.
+6. **Output.** Compact text within a budget (default 20k chars, 2k to 48k with `max_chars`, below Claude Code's 50k file-spill threshold; raise it for a broad question). The best matches come in detail (nodes, links, document excerpts) and further ones as one line each under `## more`. Such a line is partial: call `read` with its handle before relying on it. An `## omitted` list names relevant items that did not fit.
 
 If the embedding model is not installed, recall falls back to full-text search only.
 

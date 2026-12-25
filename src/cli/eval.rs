@@ -107,9 +107,20 @@ fn cell(v: Option<f64>) -> String {
 }
 
 fn row(out: &mut String, name: &str, m: &Metrics) {
+    let [visible, detail, median, max] = m.output.as_ref().map_or_else(
+        || std::array::from_fn(|_| "-".to_owned()),
+        |o| {
+            [
+                format!("{}/{}", o.visible, o.targets),
+                format!("{}/{}", o.detail, o.targets),
+                o.median_chars.to_string(),
+                o.max_chars.to_string(),
+            ]
+        },
+    );
     let _ = writeln!(
         out,
-        "{name:<12}{:>5}{:>11}{:>11}{:>10}{:>10}",
+        "{name:<12}{:>5}{:>11}{:>11}{:>10}{:>10}{visible:>10}{detail:>10}{median:>8}{max:>8}",
         m.queries,
         cell(m.node_r10),
         cell(m.doc_r10),
@@ -140,8 +151,17 @@ pub fn report_text(report: &EvalReport, regressions: &[Regression], status: Stat
     );
     let _ = writeln!(
         out,
-        "{:<12}{:>5}{:>11}{:>11}{:>10}{:>10}",
-        "group", "n", "node R@10", "doc R@10", "node MRR", "doc MRR"
+        "{:<12}{:>5}{:>11}{:>11}{:>10}{:>10}{:>10}{:>10}{:>8}{:>8}",
+        "group",
+        "n",
+        "node R@10",
+        "doc R@10",
+        "node MRR",
+        "doc MRR",
+        "visible",
+        "detail",
+        "median",
+        "max"
     );
     row(&mut out, "overall", &report.overall);
     for (cat, m) in &report.by_category {
@@ -514,7 +534,7 @@ mod tests {
     use std::collections::BTreeMap;
 
     use super::*;
-    use crate::schemas::{EvalCategory, EvalCounts, QueryResult};
+    use crate::schemas::{EvalCategory, EvalCounts, OutputMetrics, QueryResult};
 
     fn metrics(n: u32, node: Option<f64>, doc: Option<f64>) -> Metrics {
         Metrics {
@@ -523,12 +543,13 @@ mod tests {
             doc_r10: doc,
             node_mrr: node,
             doc_mrr: doc,
+            output: None,
         }
     }
 
     fn report() -> EvalReport {
         EvalReport {
-            v: 1,
+            v: REPORT_VERSION,
             engine: EvalEngine::Sqlite,
             queries_sha256: "q".into(),
             corpus_sha256: None,
@@ -552,6 +573,7 @@ mod tests {
                     lang: "es".into(),
                     node_ranks: vec![Some(1), None],
                     doc_ranks: vec![],
+                    output: None,
                 },
                 QueryResult {
                     id: "s2".into(),
@@ -559,6 +581,7 @@ mod tests {
                     lang: "es".into(),
                     node_ranks: vec![Some(11)],
                     doc_ranks: vec![],
+                    output: None,
                 },
                 QueryResult {
                     id: "d1".into(),
@@ -566,6 +589,7 @@ mod tests {
                     lang: "es".into(),
                     node_ranks: vec![],
                     doc_ranks: vec![Some(10)],
+                    output: None,
                 },
             ],
         }
@@ -638,15 +662,31 @@ mod tests {
         );
         let expected = "\
 eval · sqlite · 3 queries · 5 nodes · 4 documents · semantic on · as_of 2026-07-01
-group           n  node R@10   doc R@10  node MRR   doc MRR
-overall         3      0.500      1.000     0.500     1.000
-spanish         2      0.250          -     0.250         -
-document        1          -      1.000         -     1.000
-lang es         3      0.500      1.000     0.500     1.000
+group           n  node R@10   doc R@10  node MRR   doc MRR   visible    detail  median     max
+overall         3      0.500      1.000     0.500     1.000         -         -       -       -
+spanish         2      0.250          -     0.250         -         -         -       -       -
+document        1          -      1.000         -     1.000         -         -       -       -
+lang es         3      0.500      1.000     0.500     1.000         -         -       -       -
 missed@10: s1, s2
 baseline recorded: /x/q.baseline.json
 ";
         assert_eq!(text, expected);
+    }
+
+    #[test]
+    fn table_shows_output_counts_and_lengths() {
+        let mut report = report();
+        report.overall.output = Some(OutputMetrics {
+            targets: 72,
+            visible: 38,
+            detail: 30,
+            median_chars: 39_812,
+            max_chars: 40_000,
+        });
+        let text = report_text(&report, &[], Status::NoBaseline);
+        assert!(text.contains(
+            "overall         3      0.500      1.000     0.500     1.000     38/72     30/72   39812   40000\n"
+        ));
     }
 
     #[test]

@@ -27,7 +27,8 @@ nodes; they are never merged, reuse the existing handle via `ref` if it is the s
 
 const READ_DESC: &str = "Read a node card (n:...) with its aliases, summary, links and documents, \
 a document (d:...) with its full text, or a persona section (p:identity, ...) with its text and rev. \
-Long documents continue with `offset`. Handles come from `remember`, `recall` and `brief` results.";
+Long node cards (over 10,000 chars) and \
+documents come in pages: call again with the `offset` the page gives to get the rest. Handles come from `remember`, `recall` and `brief` results.";
 
 const BRIEF_DESC: &str = "Call once at the start of a session. Returns the user's profile, the Self \
 node, the persona sections with their `rev`, and the full lexicon of the user's own expressions \
@@ -43,8 +44,10 @@ the new rev. Only durable things the user stated.";
 
 const RECALL_DESC: &str = "Search the user's memory before answering about their life, people, \
 tastes or history. `query` in the user's words, any language. Optional `focus`: node handles to \
-center on. Returns nodes, links and the best-matching documents within `max_chars` (default \
-40000); `omitted` lists relevant handles that did not fit; continue with `read`.";
+center on. Returns the best matches in detail (nodes, links, document excerpts) and further ones \
+as one line each under `## more`, within `max_chars` (default 20000, 2000-48000; raise it for a broad \
+question). A `## more` line is partial: call `read` with its handle before relying on it. `## omitted` \
+lists relevant handles that did not fit.";
 
 #[derive(Clone)]
 pub struct HippocampusMcp {
@@ -108,8 +111,12 @@ impl HippocampusMcp {
         &self,
         Parameters(input): Parameters<ReadInput>,
     ) -> Result<CallToolResult, ErrorData> {
+        let offset = input.offset.unwrap_or(0);
         Ok(match self.memory.read(input).await {
-            Ok(out) => tool_text(render::read_output(&out), false),
+            Ok(out) => match render::read_output(&out, offset) {
+                Ok(text) => tool_text(text, false),
+                Err(e) => failure(&ServiceError::Invalid(vec![e])),
+            },
             Err(e) => failure(&e),
         })
     }
@@ -165,6 +172,7 @@ impl ServerHandler for HippocampusMcp {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::domain::types::RECALL_DEFAULT_CHARS;
 
     #[test]
     fn descriptions_fit_claude_code() {
@@ -177,5 +185,13 @@ mod tests {
         ] {
             assert!(d.chars().count() < 4_096);
         }
+    }
+
+    #[test]
+    fn recall_texts_state_the_default_budget() {
+        let default = format!("default {RECALL_DEFAULT_CHARS}");
+        assert!(RECALL_DESC.contains(&default));
+        let schema = serde_json::to_string(&rmcp::schemars::schema_for!(RecallInput)).unwrap();
+        assert!(schema.contains(&default), "{schema}");
     }
 }

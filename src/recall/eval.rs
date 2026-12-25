@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use crate::schemas::{EvalCategory, EvalReport, Metrics, QueryResult, Regression};
+use crate::schemas::{EvalCategory, EvalReport, Metrics, OutputMetrics, QueryResult, Regression};
 
 pub const K: u32 = 10;
 pub const MAX_DROP: f64 = 0.02;
@@ -47,6 +47,27 @@ fn mean(values: impl Iterator<Item = f64>) -> Option<f64> {
     (n > 0).then(|| sum / f64::from(n))
 }
 
+fn output_metrics(results: &[&QueryResult]) -> Option<OutputMetrics> {
+    let measured: Vec<_> = results
+        .iter()
+        .filter_map(|q| q.output.as_ref().map(|o| (q, o)))
+        .collect();
+    let mut chars: Vec<u32> = measured.iter().map(|(_, o)| o.chars).collect();
+    chars.sort_unstable();
+    let max_chars = *chars.last()?;
+    let (low, high) = (chars[(chars.len() - 1) / 2], chars[chars.len() / 2]);
+    Some(OutputMetrics {
+        targets: measured
+            .iter()
+            .map(|(q, _)| (q.node_ranks.len() + q.doc_ranks.len()) as u32)
+            .sum(),
+        visible: measured.iter().map(|(_, o)| o.visible).sum(),
+        detail: measured.iter().map(|(_, o)| o.detail).sum(),
+        median_chars: low.midpoint(high),
+        max_chars,
+    })
+}
+
 fn group(results: &[&QueryResult]) -> Metrics {
     let per: Vec<PerQuery> = results.iter().map(|q| query_metrics(q)).collect();
     let nodes = || per.iter().filter_map(|p| p.nodes);
@@ -57,6 +78,7 @@ fn group(results: &[&QueryResult]) -> Metrics {
         doc_r10: mean(docs().map(|s| s.recall)),
         node_mrr: mean(nodes().map(|s| s.mrr)),
         doc_mrr: mean(docs().map(|s| s.mrr)),
+        output: output_metrics(results),
     }
 }
 
@@ -81,12 +103,16 @@ pub fn aggregate(
     )
 }
 
-fn named(m: &Metrics) -> [(&'static str, Option<f64>); 4] {
+fn named(m: &Metrics) -> [(&'static str, Option<f64>); 5] {
     [
         ("node R@10", m.node_r10),
         ("doc R@10", m.doc_r10),
         ("node MRR", m.node_mrr),
         ("doc MRR", m.doc_mrr),
+        (
+            "visible",
+            m.output.as_ref().and_then(OutputMetrics::visible_share),
+        ),
     ]
 }
 
@@ -138,6 +164,7 @@ mod tests {
             lang: lang.into(),
             node_ranks: nodes.to_vec(),
             doc_ranks: docs.to_vec(),
+            output: None,
         }
     }
 
@@ -250,17 +277,82 @@ mod tests {
     }
 
     #[test]
-    fn each_of_the_four_metrics_is_compared() {
+    fn each_of_the_five_metrics_is_compared() {
         let full = |v: f64| Metrics {
             queries: 1,
             node_r10: Some(v),
             doc_r10: Some(v),
             node_mrr: Some(v),
             doc_mrr: Some(v),
+            output: Some(shown(100, (v * 100.0) as u32)),
         };
         let found = regressions(&report(full(1.0), full(1.0)), &report(full(0.5), full(1.0)));
         let metrics: Vec<_> = found.iter().map(|r| r.metric.as_str()).collect();
-        assert_eq!(metrics, ["node R@10", "doc R@10", "node MRR", "doc MRR"]);
+        assert_eq!(
+            metrics,
+            ["node R@10", "doc R@10", "node MRR", "doc MRR", "visible"]
+        );
         assert!(found.iter().all(|r| r.group == "overall"));
+    }
+
+    fn shown(targets: u32, visible: u32) -> OutputMetrics {
+        OutputMetrics {
+            targets,
+            visible,
+            detail: visible,
+            median_chars: 100,
+            max_chars: 200,
+        }
+    }
+
+    fn measured(targets: usize, visible: u32, chars: u32) -> QueryResult {
+        QueryResult {
+            output: Some(crate::schemas::QueryOutput {
+                visible,
+                detail: visible,
+                chars,
+            }),
+            ..result(EvalCategory::Entity, "en", &vec![Some(1); targets], &[])
+        }
+    }
+
+    #[test]
+    fn output_shares_are_pooled_and_median_handles_both_parities() {
+        let mut rs = vec![measured(1, 1, 10), measured(3, 0, 31), measured(1, 1, 20)];
+        let odd = aggregate(&rs).0.output.unwrap();
+        assert_eq!((odd.targets, odd.visible, odd.detail), (5, 2, 2));
+        assert_eq!((odd.median_chars, odd.max_chars), (20, 31));
+        assert_eq!(odd.visible_share(), Some(0.4));
+        rs.push(measured(1, 1, 25));
+        assert_eq!(aggregate(&rs).0.output.unwrap().median_chars, 22);
+        let bare = result(EvalCategory::Entity, "en", &[Some(1)], &[]);
+        assert_eq!(aggregate(&[bare]).0.output, None);
+    }
+
+    fn with_output(output: Option<OutputMetrics>) -> EvalReport {
+        let m = Metrics {
+            output,
+            ..Metrics::default()
+        };
+        report(m, Metrics::default())
+    }
+
+    #[test]
+    fn only_the_visible_share_of_the_output_is_gated() {
+        let base = with_output(Some(shown(100, 50)));
+        let gate = |o| regressions(&base, &with_output(o));
+        assert!(gate(Some(shown(100, 48))).is_empty());
+        let found = gate(Some(shown(100, 47)));
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].metric, "visible");
+        let worse = OutputMetrics {
+            detail: 0,
+            median_chars: 40_000,
+            max_chars: 40_000,
+            ..shown(100, 50)
+        };
+        assert!(gate(Some(worse)).is_empty());
+        assert!(gate(None).is_empty());
+        assert!(regressions(&with_output(None), &base).is_empty());
     }
 }

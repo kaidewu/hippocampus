@@ -8,7 +8,7 @@ use super::RememberInput;
 use crate::domain::types::MAX_QUERY;
 use crate::recall::index::doc_date_ms;
 
-pub const REPORT_VERSION: u8 = 1;
+pub const REPORT_VERSION: u8 = 2;
 const MAX_ID: usize = 64;
 const MAX_KEY: usize = 48;
 
@@ -196,6 +196,30 @@ pub struct Metrics {
     pub doc_r10: Option<f64>,
     pub node_mrr: Option<f64>,
     pub doc_mrr: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub output: Option<OutputMetrics>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct QueryOutput {
+    pub visible: u32,
+    pub detail: u32,
+    pub chars: u32,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct OutputMetrics {
+    pub targets: u32,
+    pub visible: u32,
+    pub detail: u32,
+    pub median_chars: u32,
+    pub max_chars: u32,
+}
+
+impl OutputMetrics {
+    pub fn visible_share(&self) -> Option<f64> {
+        (self.targets > 0).then(|| f64::from(self.visible) / f64::from(self.targets))
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -205,6 +229,8 @@ pub struct QueryResult {
     pub lang: String,
     pub node_ranks: Vec<Option<u32>>,
     pub doc_ranks: Vec<Option<u32>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub output: Option<QueryOutput>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -454,6 +480,7 @@ entries:
             lang: "en".into(),
             node_ranks: vec![Some(1), None],
             doc_ranks: vec![],
+            output: None,
         };
         let metrics = Metrics {
             queries: 1,
@@ -481,6 +508,26 @@ entries:
         assert!(json.contains("\"paraphrase\":{"));
         assert!(json.contains("\"engine\":\"sqlite\""));
         assert_eq!(serde_json::from_str::<EvalReport>(&json).unwrap(), report);
+        assert!(!json.contains("\"output\""));
+
+        let mut with_output = report;
+        with_output.overall.output = Some(OutputMetrics {
+            targets: 2,
+            visible: 1,
+            detail: 1,
+            median_chars: 9,
+            max_chars: 9,
+        });
+        with_output.queries[0].output = Some(QueryOutput {
+            visible: 1,
+            detail: 1,
+            chars: 9,
+        });
+        let json = serde_json::to_string(&with_output).unwrap();
+        assert_eq!(
+            serde_json::from_str::<EvalReport>(&json).unwrap(),
+            with_output
+        );
     }
 
     #[test]

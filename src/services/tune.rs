@@ -744,6 +744,7 @@ impl TuneService {
                     lang: c.lang.clone(),
                     node_ranks: rank_positions(&c.nodes, nodes.iter().map(String::as_str)),
                     doc_ranks: rank_positions(&c.docs, docs.iter().map(String::as_str)),
+                    output: None,
                 }
             })
             .collect()

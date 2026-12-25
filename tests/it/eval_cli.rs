@@ -118,6 +118,17 @@ fn real_data_inside_a_repository_is_refused_but_the_fixture_run_is_not() {
 }
 
 #[test]
+fn a_version_1_baseline_is_refused_before_the_model_loads() {
+    let dir = TempDir::new().unwrap();
+    let q = write(dir.path(), "q.yaml", QUERIES);
+    let c = write(dir.path(), "c.yaml", CORPUS);
+    write(dir.path(), "q.baseline.json", r#"{"v":1}"#);
+    let m = dir.path().join("no-model");
+    let err = eval(&["--queries", s(&q), "--corpus", s(&c), "--model-dir", s(&m)]).unwrap_err();
+    assert!(matches!(err, CliError::Eval(EvalError::BaselineVersion(1))));
+}
+
+#[test]
 fn invalid_queries_are_rejected_without_echoing_content() {
     let dir = TempDir::new().unwrap();
     let q = write(
@@ -170,7 +181,8 @@ fn corpus_baseline_lifecycle() {
     eval(&args).unwrap();
     let first = read_report(&baseline);
     assert_eq!(first.as_of_ms, AS_OF_2026);
-    assert_eq!(first.v, 1);
+    assert_eq!(first.v, 2);
+    assert!(first.overall.output.is_some());
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;

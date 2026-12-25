@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+## 1.3.0 - 2026-12-25
+
+`recall` costs about half the tokens. There is no schema migration. Eval baselines recorded with
+earlier versions are refused.
+
+### Changed
+
+- `recall` returns the best matches in detail and many more as one line each under `## more`, and its default budget drops from 40,000 to 20,000 characters.
+- `read` returns long node cards in pages of up to 10,000 characters that continue with `offset`, so every link and document of a node can be reached.
+- `hippocampus eval` also reports how many expected memories are visible in what the agent receives, how many come in detail and how long the output is, and fails when visible ones drop. Older baselines are refused; record a new one.
+
 ## 1.2.1 - 2026-12-25
 
 Stored memory can now be in Spanish. There is no schema migration. Upgrade the cloud server

@@ -45,7 +45,7 @@ pub use doctor::{DOCTOR_V, DoctorReport, LoserLine};
 pub use error::{FieldError, ToolError};
 pub use eval::{
     CorpusEntry, CorpusFile, EvalCategory, EvalCounts, EvalEngine, EvalFile, EvalQuery, EvalReport,
-    Metrics, QueryResult, Regression, content_sha256,
+    Metrics, OutputMetrics, QueryOutput, QueryResult, Regression, content_sha256,
 };
 pub use forget::{
     ConversationPreview, FORGET_V, ForgetConversationRequest, ForgetConversationResponse,

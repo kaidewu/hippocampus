@@ -203,7 +203,7 @@ async fn validation_reports_codes_and_paths() {
 #[tokio::test]
 async fn max_chars_default_and_clamp() {
     let f = fixture().await;
-    for (given, want) in [(None, 40_000), (Some(1), 2_000), (Some(99_999), 48_000)] {
+    for (given, want) in [(None, 20_000), (Some(1), 2_000), (Some(99_999), 48_000)] {
         let out = f.recall.recall(input("x", &[], given)).await.unwrap();
         assert_eq!(out.max_chars, want);
     }
@@ -461,4 +461,53 @@ async fn search_facets_distinct_sorted() {
     let facets = f.recall.search_facets().await.unwrap();
     assert_eq!(facets.clients, ["alpha-cli", "zeta-cli"]);
     assert_eq!(facets.langs, ["en", "es"]);
+}
+
+#[tokio::test]
+async fn forced_nodes_counts_pins_and_focus_once() {
+    let f = fixture().await;
+    let handles = remember(
+        &f,
+        json!({"entities": [
+            {"type": "Theme", "name": "Pottery", "aliases": ["ceramica"], "summary": "Weekend hobby."},
+            {"type": "Theme", "name": "Glazing", "summary": "Pottery glazes."}
+        ]}),
+    )
+    .await;
+    let (pottery, glazing) = (handles[0].as_str(), handles[1].as_str());
+    for (query, focus, want) in [
+        ("ceramica", vec![], 1),
+        ("glazes", vec![pottery], 1),
+        ("ceramica", vec![glazing], 2),
+        ("ceramica", vec![pottery], 1),
+        ("weekend", vec![], 0),
+    ] {
+        let out = recall(&f, query, &focus).await;
+        assert_eq!(
+            out.forced_nodes,
+            want,
+            "{query} {focus:?} {:?}",
+            names(&out)
+        );
+    }
+}
+
+#[tokio::test]
+async fn text_only_document_anchors_on_a_hit() {
+    let f = fixture().await;
+    let filler = "quiet ".repeat(300);
+    let gap = "quiet ".repeat(100);
+    let text = format!("{filler}lantern {gap}harbor {filler}");
+    remember(&f, json!({"text": text})).await;
+    let out = recall(&f, "lantern harbor", &[]).await;
+    let near: String = out.docs[0]
+        .text
+        .chars()
+        .skip((out.docs[0].anchor as usize).saturating_sub(80))
+        .take(160)
+        .collect();
+    assert!(
+        near.contains("lantern") || near.contains("harbor"),
+        "{near}"
+    );
 }

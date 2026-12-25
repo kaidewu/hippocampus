@@ -4,7 +4,8 @@ use std::sync::Arc;
 
 use hippocampus::recall::score::Params;
 use hippocampus::schemas::{
-    CorpusFile, EvalCategory, EvalFile, EvalQuery, ReviewFile, ReviewStatus, TargetFile,
+    CorpusFile, EvalCategory, EvalFile, EvalQuery, QueryResult, ReviewFile, ReviewStatus,
+    TargetFile,
 };
 use hippocampus::services::{Corpus, EvalService, TuneError, TuneService};
 use hippocampus::storage::Storage;
@@ -460,6 +461,15 @@ async fn mini_service(
 
 const AS_OF: i64 = 1_782_864_000_000;
 
+type RankRow<'a> = (&'a str, &'a [Option<u32>], &'a [Option<u32>]);
+
+fn rank_rows(results: &[QueryResult]) -> Vec<RankRow<'_>> {
+    results
+        .iter()
+        .map(|r| (r.id.as_str(), &r.node_ranks[..], &r.doc_ranks[..]))
+        .collect()
+}
+
 #[tokio::test]
 async fn ranks_at_default_params_equal_the_eval_run_without_a_model() {
     let (_dir, service, keys) = mini_service(None, MINI_CORPUS).await;
@@ -470,7 +480,7 @@ async fn ranks_at_default_params_equal_the_eval_run_without_a_model() {
         .unwrap();
     let ranked = TuneService::ranks(&cases, &Params::DEFAULT);
     assert_eq!(ranked.len(), file.queries.len());
-    assert_eq!(ranked, run.results);
+    assert_eq!(rank_rows(&ranked), rank_rows(&run.results));
 }
 
 #[tokio::test]
@@ -551,7 +561,12 @@ async fn fixture_ranks_equal_the_eval_run_and_a_sweep_completes() {
     let ranked = TuneService::ranks(&cases, &Params::DEFAULT);
     assert_eq!(ranked.len(), 48);
     for (got, want) in ranked.iter().zip(&run.results) {
-        assert_eq!(got, want, "{}", want.id);
+        assert_eq!(
+            rank_rows(std::slice::from_ref(got)),
+            rank_rows(std::slice::from_ref(want)),
+            "{}",
+            want.id
+        );
     }
 
     let report = TuneService::sweep(&cases, 7, as_of).unwrap();
@@ -591,7 +606,7 @@ async fn ranks_honour_the_given_params() {
     let base = TuneService::ranks(&cases, &Params::DEFAULT);
     assert_eq!(base[0].node_ranks, [Some(2)]);
     let run = service.run(&file, &keys, AS_OF).await.unwrap();
-    assert_eq!(base, run.results);
+    assert_eq!(rank_rows(&base), rank_rows(&run.results));
     for p in [
         Params {
             w_graph: 0.0,

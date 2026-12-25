@@ -18,7 +18,7 @@ pub const MAX_QUERY: usize = 1_000;
 pub const MAX_PERSONA: usize = 1_500;
 pub const BRIEF_CAP: usize = 20_000;
 pub const MAX_FOCUS: usize = 5;
-pub const RECALL_DEFAULT_CHARS: u32 = 40_000;
+pub const RECALL_DEFAULT_CHARS: u32 = 20_000;
 pub const RECALL_MIN_CHARS: u32 = 2_000;
 pub const RECALL_MAX_CHARS: u32 = 48_000;
 

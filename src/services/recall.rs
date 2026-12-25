@@ -9,7 +9,7 @@ use super::memory::{Candidate, Pick, ServiceError, field_error, now_ms, pick};
 use super::semantic::SemanticService;
 use crate::domain::types::MAX_FOCUS;
 use crate::domain::{ErrorCode, HandleKind, Issue, fold, parse_handle};
-use crate::mcp::render_recall::{EXCERPT_CHARS, SUMMARY_CHARS, clip};
+use crate::mcp::render_recall::{MORE_EXCERPT_CHARS, SUMMARY_CHARS, clip};
 use crate::recall::EmbedKind;
 use crate::recall::filter::SearchFilter;
 use crate::recall::index::RecallIndex;
@@ -304,6 +304,12 @@ impl RecallService {
             .map(|(c, h)| node_out(c, h.clone()))
             .collect();
         let links = collect_links(&cards, &node_handles);
+        let forced: BTreeSet<Uuid> = pins
+            .iter()
+            .chain(&focus)
+            .map(|n| ix.nodes[*n as usize].id)
+            .collect();
+        let forced_nodes = cards.iter().filter(|c| forced.contains(&c.node.id)).count() as u32;
 
         let (rows, doc_handles) = self.load_docs(&ix, &ranked, MAX_OUT_DOCS).await?;
         let docs: Vec<RecallDoc> = rows
@@ -323,7 +329,7 @@ impl RecallService {
                     .collect(),
                 anchor: match best.get(&d) {
                     Some((start, end)) => (start + end) / 2,
-                    None => best_anchor(&row.text, &terms, EXCERPT_CHARS),
+                    None => best_anchor(&row.text, &terms, MORE_EXCERPT_CHARS),
                 },
                 text: row.text,
             })
@@ -347,6 +353,7 @@ impl RecallService {
         Ok(RecallOutput {
             max_chars: input.max_chars(),
             nodes,
+            forced_nodes,
             links,
             docs,
             beyond_caps,

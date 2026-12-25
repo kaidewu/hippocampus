@@ -307,3 +307,141 @@ async fn brief_accepts_no_arguments_and_empty_object() {
     assert_eq!(empty.is_error, Some(false));
     assert_eq!(text_of(&bare), text_of(&empty));
 }
+
+#[tokio::test]
+async fn long_node_card_is_read_to_its_last_page() {
+    tokio::time::timeout(Duration::from_secs(30), follow_long_node_card())
+        .await
+        .expect("paging did not finish");
+}
+
+async fn follow_long_node_card() {
+    let dir = TempDir::new().unwrap();
+    let svc = spawn_service(dir.path()).await;
+    let client = mcp_client(svc.addr, "pager").await;
+    let mut entities = vec![json!({"type": "Theme", "name": "Invented Hub"})];
+    let mut links = Vec::new();
+    for i in 0..49 {
+        let name = format!("Invented Spoke {i:02}");
+        entities.push(json!({"type": "Theme", "name": name}));
+        links.push(
+            json!({"from": "Invented Hub", "type": "related_to", "to": name, "note": filler(400)}),
+        );
+    }
+    let first = call(
+        &client,
+        "remember",
+        json!({"entities": entities, "links": links}),
+    )
+    .await;
+    assert_eq!(first.is_error, Some(false), "{}", text_of(&first));
+    let hub = handle_after(&text_of(&first), "nodes ");
+    let mut docs = Vec::new();
+    for i in 0..3 {
+        let result = call(
+            &client,
+            "remember",
+            json!({"text": format!("Invented note {i}."), "entities": [{"type": "Theme", "name": "Invented Hub"}]}),
+        )
+        .await;
+        assert_eq!(result.is_error, Some(false), "{}", text_of(&result));
+        docs.push(handle_after(&text_of(&result), "doc "));
+    }
+
+    let prefix = format!("→ more: read {hub} offset ");
+    let mut offsets = vec![0_u32];
+    let mut lines = Vec::new();
+    let mut arguments = json!({"handle": hub});
+    let mut pages = 0;
+    loop {
+        let result = call(&client, "read", arguments).await;
+        assert_eq!(result.is_error, Some(false), "{}", text_of(&result));
+        let page = text_of(&result);
+        assert!(page.chars().count() <= 10_000);
+        pages += 1;
+        lines.extend(page.lines().map(str::to_owned));
+        let Some(next) = page.lines().last().unwrap().strip_prefix(&prefix) else {
+            break;
+        };
+        let next: u32 = next.parse().unwrap();
+        assert!(next > *offsets.last().unwrap());
+        offsets.push(next);
+        arguments = json!({"handle": hub, "offset": next});
+    }
+    assert!(pages >= 3, "{pages}");
+    let spokes: Vec<&str> = lines
+        .iter()
+        .filter_map(|l| l.strip_prefix("-related_to-> "))
+        .map(|l| l.split(' ').next().unwrap())
+        .collect();
+    assert_eq!(spokes.len(), 49);
+    assert_eq!(
+        spokes
+            .iter()
+            .collect::<std::collections::HashSet<_>>()
+            .len(),
+        49
+    );
+    for doc in &docs {
+        let entry = format!("{doc} ");
+        assert_eq!(lines.iter().filter(|l| l.starts_with(&entry)).count(), 1);
+    }
+
+    let past = call(&client, "read", json!({"handle": hub, "offset": u32::MAX})).await;
+    assert_eq!(past.is_error, Some(true));
+    assert!(
+        text_of(&past).contains("offset: offset_out_of_range"),
+        "{}",
+        text_of(&past)
+    );
+
+    let tools = client.list_all_tools().await.unwrap();
+    let read = tools.into_iter().find(|t| t.name == "read").unwrap();
+    assert!(read.description.unwrap().contains("node cards"));
+    let offset = read.input_schema["properties"]["offset"]["description"]
+        .as_str()
+        .unwrap();
+    assert!(offset.contains("node card"), "{offset}");
+}
+
+#[tokio::test]
+async fn recall_stays_within_the_default_budget_and_more_handles_open() {
+    tokio::time::timeout(Duration::from_secs(60), read_from_more())
+        .await
+        .expect("recall or read did not finish");
+}
+
+async fn read_from_more() {
+    let dir = TempDir::new().unwrap();
+    let svc = spawn_service(dir.path()).await;
+    let client = mcp_client(svc.addr, "tiers").await;
+    let entities: Vec<_> = (0..45)
+        .map(|i| {
+            json!({"type": "Theme", "name": format!("Invented Lantern {i:02}"),
+                "summary": format!("kilnmarker {}", filler(389))})
+        })
+        .collect();
+    let result = call(&client, "remember", json!({"entities": entities})).await;
+    assert_eq!(result.is_error, Some(false), "{}", text_of(&result));
+    for i in 0..25 {
+        let text = format!("Entry {i}. kilnmarker {}", filler(3_000));
+        let result = call(&client, "remember", json!({"text": text})).await;
+        assert_eq!(result.is_error, Some(false), "{}", text_of(&result));
+    }
+
+    let out = text_of(&call(&client, "recall", json!({"query": "kilnmarker"})).await);
+    assert!(out.chars().count() <= 20_000, "{}", out.chars().count());
+    let more: Vec<&str> = out
+        .lines()
+        .skip_while(|l| *l != "## more")
+        .skip(1)
+        .take_while(|l| !l.starts_with("## "))
+        .collect();
+    for prefix in ["n:", "d:"] {
+        let line = more.iter().find(|l| l.starts_with(prefix)).expect(&out);
+        let handle = line.split(' ').next().unwrap();
+        let page = call(&client, "read", json!({"handle": handle})).await;
+        assert_eq!(page.is_error, Some(false), "{}", text_of(&page));
+        assert!(text_of(&page).contains(handle), "{}", text_of(&page));
+    }
+}

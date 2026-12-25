@@ -10,7 +10,7 @@ use crate::domain::{Author, DocKind, LangTag, NodeType};
 pub struct ReadInput {
     /// Node handle such as "n:7kq2m9", document handle such as "d:x4b8tq", or persona section such as "p:identity".
     pub handle: String,
-    /// Character offset to continue a long document; ignored for nodes.
+    /// Character offset to continue a long node card or document, as given by the previous page; ignored for persona sections.
     pub offset: Option<u32>,
 }
 

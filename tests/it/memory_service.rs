@@ -521,7 +521,7 @@ async fn node_card_exact_text() {
     let expected = format!(
         "{ana} Ana Ruiz [Person]\naka: Ani, Anita\nsummary: Close friend since university, works as a nurse.\nlinks (2):\n-friend_of-> {bea} Bea Soto [Person]: met in first year\n<-sister_of- {carla} Carla Ruiz [Person]\ndocs (1):\n{doc} 2026-09-14 reflection: First line of the document"
     );
-    assert_eq!(render::node_card(&card), expected);
+    assert_eq!(render::node_card(&card, 0).unwrap(), expected);
 }
 
 #[tokio::test]
@@ -593,7 +593,7 @@ async fn read_unknown_invalid_and_ambiguous_handles() {
 }
 
 #[tokio::test]
-async fn card_is_capped_with_not_shown_footer() {
+async fn long_card_pages_reach_every_document() {
     let f = fixture().await;
     let pad = "padding word ".repeat(12);
     let mut handle = String::new();
@@ -607,13 +607,25 @@ async fn card_is_capped_with_not_shown_footer() {
     }
     let card = node(read(&f, &handle, None).await.unwrap());
     assert_eq!(card.docs.len(), 300);
-    let shown = render::node_card(&card);
-    assert!(shown.chars().count() <= 40_000);
-    let last = shown.lines().last().unwrap();
-    assert!(
-        last.starts_with('+') && last.ends_with("docs not shown"),
-        "{last}"
-    );
+    let mut offset = 0;
+    let mut lines = Vec::new();
+    loop {
+        let shown = render::node_card(&card, offset).unwrap();
+        assert!(shown.chars().count() <= 10_000);
+        lines.extend(shown.lines().map(str::to_owned));
+        let marker = format!("→ more: read {} offset ", card.handle);
+        let Some(next) = shown.lines().last().unwrap().strip_prefix(&marker) else {
+            break;
+        };
+        let next: u32 = next.parse().unwrap();
+        assert!(next > offset);
+        offset = next;
+    }
+    assert!(offset > 0);
+    for doc in &card.docs {
+        let prefix = format!("{} ", doc.handle);
+        assert_eq!(lines.iter().filter(|l| l.starts_with(&prefix)).count(), 1);
+    }
 }
 
 #[tokio::test]

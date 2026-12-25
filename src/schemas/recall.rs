@@ -16,7 +16,7 @@ pub struct RecallInput {
     /// Up to 5 node handles ("n:...") to center the search on.
     #[serde(default)]
     pub focus: Vec<String>,
-    /// Output size in characters; default 40000, clamped to 2000-48000.
+    /// Output size in characters; default 20000, clamped to 2000-48000.
     pub max_chars: Option<u32>,
 }
 
@@ -114,6 +114,8 @@ impl SemanticState {
 pub struct RecallOutput {
     pub max_chars: u32,
     pub nodes: Vec<RecallNode>,
+    /// The first `forced_nodes` entries of `nodes` are pins and `focus` nodes.
+    pub forced_nodes: u32,
     pub links: Vec<RecallLink>,
     pub docs: Vec<RecallDoc>,
     pub beyond_caps: u32,
@@ -134,7 +136,7 @@ mod tests {
 
     #[test]
     fn max_chars_default_and_clamp() {
-        assert_eq!(input("a", 0, None).max_chars(), 40_000);
+        assert_eq!(input("a", 0, None).max_chars(), 20_000);
         assert_eq!(input("a", 0, Some(1)).max_chars(), 2_000);
         assert_eq!(input("a", 0, Some(99_999)).max_chars(), 48_000);
         assert_eq!(input("a", 0, Some(5_000)).max_chars(), 5_000);

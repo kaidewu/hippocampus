@@ -8,14 +8,15 @@ use uuid::Uuid;
 use super::memory::ServiceError;
 use super::{Indexer, MemoryService, RecallService, SemanticError, SemanticService};
 use crate::domain::fold;
+use crate::mcp::render_recall::{RenderedRecall, Tier, len, render_recall};
 use crate::recall::EmbeddingEngine;
 use crate::recall::chunk::index_version;
 use crate::recall::eval::{K, aggregate};
 use crate::schemas::eval::{QueryLegs, REPORT_VERSION, content_sha256};
 use crate::schemas::remember::DocStatus;
 use crate::schemas::{
-    CorpusFile, EvalCounts, EvalEngine, EvalFile, EvalReport, QueryResult, RecallInput,
-    SemanticState,
+    CorpusFile, EvalCounts, EvalEngine, EvalFile, EvalReport, QueryOutput, QueryResult,
+    RecallInput, SemanticState,
 };
 use crate::storage::{SnapshotRows, Storage, StorageError};
 
@@ -241,12 +242,16 @@ impl EvalService {
             if out.semantic != SemanticState::On {
                 semantic = out.semantic;
             }
+            let node_ranks = ranks(&nodes, out.nodes.iter().map(|n| n.handle.as_str()));
+            let doc_ranks = ranks(&docs, out.docs.iter().map(|d| d.handle.as_str()));
+            let output = query_output(&render_recall(&out), &node_ranks, &doc_ranks);
             results.push(QueryResult {
                 id: q.id.clone(),
                 category: q.category,
                 lang: q.lang.clone(),
-                node_ranks: ranks(&nodes, out.nodes.iter().map(|n| n.handle.as_str())),
-                doc_ranks: ranks(&docs, out.docs.iter().map(|d| d.handle.as_str())),
+                node_ranks,
+                doc_ranks,
+                output: Some(output),
             });
         }
         let counts = EvalCounts {
@@ -379,6 +384,27 @@ pub(crate) fn ranks<'a>(
                 .map(|p| p as u32 + 1)
         })
         .collect()
+}
+
+fn query_output(
+    rendered: &RenderedRecall,
+    node_ranks: &[Option<u32>],
+    doc_ranks: &[Option<u32>],
+) -> QueryOutput {
+    let placed = |tiers: &[Option<Tier>], ranks: &[Option<u32>]| -> Vec<Tier> {
+        ranks
+            .iter()
+            .flatten()
+            .filter_map(|&r| tiers.get(r.checked_sub(1)? as usize).copied().flatten())
+            .collect()
+    };
+    let mut visible = placed(&rendered.nodes, node_ranks);
+    visible.extend(placed(&rendered.docs, doc_ranks));
+    QueryOutput {
+        visible: visible.len() as u32,
+        detail: visible.iter().filter(|&&t| t == Tier::Detail).count() as u32,
+        chars: len(&rendered.text) as u32,
+    }
 }
 
 pub fn check_identity(base: &EvalReport, cur: &EvalReport) -> Result<(), EvalError> {

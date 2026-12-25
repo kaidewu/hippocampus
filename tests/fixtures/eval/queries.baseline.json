@@ -1,5 +1,5 @@
 {
-  "v": 1,
+  "v": 2,
   "engine": "sqlite",
   "queries_sha256": "3c02d04df6244086747fdc447a9cfec53cafca3b3e89c80471330d483c28d890",
   "corpus_sha256": "3904bbf565761ebed409d1510a7a87edf7b40e76808a7e4e6f781ce8a93a270b",
@@ -15,7 +15,14 @@
     "node_r10": 1.0,
     "doc_r10": 1.0,
     "node_mrr": 0.9875,
-    "doc_mrr": 1.0
+    "doc_mrr": 1.0,
+    "output": {
+      "targets": 58,
+      "visible": 58,
+      "detail": 58,
+      "median_chars": 14039,
+      "max_chars": 14964
+    }
   },
   "by_category": {
     "paraphrase": {
@@ -23,42 +30,84 @@
       "node_r10": 1.0,
       "doc_r10": null,
       "node_mrr": 1.0,
-      "doc_mrr": null
+      "doc_mrr": null,
+      "output": {
+        "targets": 8,
+        "visible": 8,
+        "detail": 8,
+        "median_chars": 13944,
+        "max_chars": 14964
+      }
     },
     "spanish": {
       "queries": 8,
       "node_r10": 1.0,
       "doc_r10": 1.0,
       "node_mrr": 1.0,
-      "doc_mrr": 1.0
+      "doc_mrr": 1.0,
+      "output": {
+        "targets": 10,
+        "visible": 10,
+        "detail": 10,
+        "median_chars": 14336,
+        "max_chars": 14665
+      }
     },
     "mixed": {
       "queries": 8,
       "node_r10": 1.0,
       "doc_r10": 1.0,
       "node_mrr": 0.9375,
-      "doc_mrr": 1.0
+      "doc_mrr": 1.0,
+      "output": {
+        "targets": 16,
+        "visible": 16,
+        "detail": 16,
+        "median_chars": 14208,
+        "max_chars": 14596
+      }
     },
     "lexicon": {
       "queries": 8,
       "node_r10": 1.0,
       "doc_r10": null,
       "node_mrr": 1.0,
-      "doc_mrr": null
+      "doc_mrr": null,
+      "output": {
+        "targets": 8,
+        "visible": 8,
+        "detail": 8,
+        "median_chars": 13755,
+        "max_chars": 14290
+      }
     },
     "entity": {
       "queries": 8,
       "node_r10": 1.0,
       "doc_r10": null,
       "node_mrr": 1.0,
-      "doc_mrr": null
+      "doc_mrr": null,
+      "output": {
+        "targets": 8,
+        "visible": 8,
+        "detail": 8,
+        "median_chars": 13883,
+        "max_chars": 14365
+      }
     },
     "document": {
       "queries": 8,
       "node_r10": null,
       "doc_r10": 1.0,
       "node_mrr": null,
-      "doc_mrr": 1.0
+      "doc_mrr": 1.0,
+      "output": {
+        "targets": 8,
+        "visible": 8,
+        "detail": 8,
+        "median_chars": 14141,
+        "max_chars": 14547
+      }
     }
   },
   "by_lang": {
@@ -67,21 +116,42 @@
       "node_r10": 1.0,
       "doc_r10": 1.0,
       "node_mrr": 1.0,
-      "doc_mrr": 1.0
+      "doc_mrr": 1.0,
+      "output": {
+        "targets": 20,
+        "visible": 20,
+        "detail": 20,
+        "median_chars": 13883,
+        "max_chars": 14964
+      }
     },
     "es": {
       "queries": 20,
       "node_r10": 1.0,
       "doc_r10": 1.0,
       "node_mrr": 1.0,
-      "doc_mrr": 1.0
+      "doc_mrr": 1.0,
+      "output": {
+        "targets": 22,
+        "visible": 22,
+        "detail": 22,
+        "median_chars": 14107,
+        "max_chars": 14665
+      }
     },
     "mixed": {
       "queries": 8,
       "node_r10": 1.0,
       "doc_r10": 1.0,
       "node_mrr": 0.9375,
-      "doc_mrr": 1.0
+      "doc_mrr": 1.0,
+      "output": {
+        "targets": 16,
+        "visible": 16,
+        "detail": 16,
+        "median_chars": 14208,
+        "max_chars": 14596
+      }
     }
   },
   "queries": [
@@ -92,7 +162,12 @@
       "node_ranks": [
         1
       ],
-      "doc_ranks": []
+      "doc_ranks": [],
+      "output": {
+        "visible": 1,
+        "detail": 1,
+        "chars": 13640
+      }
     },
     {
       "id": "p2",
@@ -101,7 +176,12 @@
       "node_ranks": [
         1
       ],
-      "doc_ranks": []
+      "doc_ranks": [],
+      "output": {
+        "visible": 1,
+        "detail": 1,
+        "chars": 14508
+      }
     },
     {
       "id": "p3",
@@ -110,7 +190,12 @@
       "node_ranks": [
         1
       ],
-      "doc_ranks": []
+      "doc_ranks": [],
+      "output": {
+        "visible": 1,
+        "detail": 1,
+        "chars": 13856
+      }
     },
     {
       "id": "p4",
@@ -119,7 +204,12 @@
       "node_ranks": [
         1
       ],
-      "doc_ranks": []
+      "doc_ranks": [],
+      "output": {
+        "visible": 1,
+        "detail": 1,
+        "chars": 14032
+      }
     },
     {
       "id": "p5",
@@ -128,7 +218,12 @@
       "node_ranks": [
         1
       ],
-      "doc_ranks": []
+      "doc_ranks": [],
+      "output": {
+        "visible": 1,
+        "detail": 1,
+        "chars": 13824
+      }
     },
     {
       "id": "p6",
@@ -137,7 +232,12 @@
       "node_ranks": [
         1
       ],
-      "doc_ranks": []
+      "doc_ranks": [],
+      "output": {
+        "visible": 1,
+        "detail": 1,
+        "chars": 14964
+      }
     },
     {
       "id": "p7",
@@ -146,7 +246,12 @@
       "node_ranks": [
         1
       ],
-      "doc_ranks": []
+      "doc_ranks": [],
+      "output": {
+        "visible": 1,
+        "detail": 1,
+        "chars": 14268
+      }
     },
     {
       "id": "p8",
@@ -155,7 +260,12 @@
       "node_ranks": [
         1
       ],
-      "doc_ranks": []
+      "doc_ranks": [],
+      "output": {
+        "visible": 1,
+        "detail": 1,
+        "chars": 13787
+      }
     },
     {
       "id": "s1",
@@ -164,7 +274,12 @@
       "node_ranks": [
         1
       ],
-      "doc_ranks": []
+      "doc_ranks": [],
+      "output": {
+        "visible": 1,
+        "detail": 1,
+        "chars": 14175
+      }
     },
     {
       "id": "s2",
@@ -175,7 +290,12 @@
       ],
       "doc_ranks": [
         1
-      ]
+      ],
+      "output": {
+        "visible": 2,
+        "detail": 2,
+        "chars": 14665
+      }
     },
     {
       "id": "s3",
@@ -184,7 +304,12 @@
       "node_ranks": [
         1
       ],
-      "doc_ranks": []
+      "doc_ranks": [],
+      "output": {
+        "visible": 1,
+        "detail": 1,
+        "chars": 14100
+      }
     },
     {
       "id": "s4",
@@ -193,7 +318,12 @@
       "node_ranks": [
         1
       ],
-      "doc_ranks": []
+      "doc_ranks": [],
+      "output": {
+        "visible": 1,
+        "detail": 1,
+        "chars": 13928
+      }
     },
     {
       "id": "s5",
@@ -202,7 +332,12 @@
       "node_ranks": [
         1
       ],
-      "doc_ranks": []
+      "doc_ranks": [],
+      "output": {
+        "visible": 1,
+        "detail": 1,
+        "chars": 14306
+      }
     },
     {
       "id": "s6",
@@ -211,7 +346,12 @@
       "node_ranks": [
         1
       ],
-      "doc_ranks": []
+      "doc_ranks": [],
+      "output": {
+        "visible": 1,
+        "detail": 1,
+        "chars": 14366
+      }
     },
     {
       "id": "s7",
@@ -220,7 +360,12 @@
       "node_ranks": [
         1
       ],
-      "doc_ranks": []
+      "doc_ranks": [],
+      "output": {
+        "visible": 1,
+        "detail": 1,
+        "chars": 14441
+      }
     },
     {
       "id": "s8",
@@ -231,7 +376,12 @@
       ],
       "doc_ranks": [
         1
-      ]
+      ],
+      "output": {
+        "visible": 2,
+        "detail": 2,
+        "chars": 14399
+      }
     },
     {
       "id": "m1",
@@ -242,7 +392,12 @@
       ],
       "doc_ranks": [
         1
-      ]
+      ],
+      "output": {
+        "visible": 2,
+        "detail": 2,
+        "chars": 14596
+      }
     },
     {
       "id": "m2",
@@ -253,7 +408,12 @@
       ],
       "doc_ranks": [
         1
-      ]
+      ],
+      "output": {
+        "visible": 2,
+        "detail": 2,
+        "chars": 14471
+      }
     },
     {
       "id": "m3",
@@ -264,7 +424,12 @@
       ],
       "doc_ranks": [
         1
-      ]
+      ],
+      "output": {
+        "visible": 2,
+        "detail": 2,
+        "chars": 14383
+      }
     },
     {
       "id": "m4",
@@ -275,7 +440,12 @@
       ],
       "doc_ranks": [
         1
-      ]
+      ],
+      "output": {
+        "visible": 2,
+        "detail": 2,
+        "chars": 14034
+      }
     },
     {
       "id": "m5",
@@ -286,7 +456,12 @@
       ],
       "doc_ranks": [
         1
-      ]
+      ],
+      "output": {
+        "visible": 2,
+        "detail": 2,
+        "chars": 13810
+      }
     },
     {
       "id": "m6",
@@ -297,7 +472,12 @@
       ],
       "doc_ranks": [
         1
-      ]
+      ],
+      "output": {
+        "visible": 2,
+        "detail": 2,
+        "chars": 14509
+      }
     },
     {
       "id": "m7",
@@ -308,7 +488,12 @@
       ],
       "doc_ranks": [
         1
-      ]
+      ],
+      "output": {
+        "visible": 2,
+        "detail": 2,
+        "chars": 13926
+      }
     },
     {
       "id": "m8",
@@ -319,7 +504,12 @@
       ],
       "doc_ranks": [
         1
-      ]
+      ],
+      "output": {
+        "visible": 2,
+        "detail": 2,
+        "chars": 13885
+      }
     },
     {
       "id": "l1",
@@ -328,7 +518,12 @@
       "node_ranks": [
         1
       ],
-      "doc_ranks": []
+      "doc_ranks": [],
+      "output": {
+        "visible": 1,
+        "detail": 1,
+        "chars": 13669
+      }
     },
     {
       "id": "l2",
@@ -337,7 +532,12 @@
       "node_ranks": [
         1
       ],
-      "doc_ranks": []
+      "doc_ranks": [],
+      "output": {
+        "visible": 1,
+        "detail": 1,
+        "chars": 13466
+      }
     },
     {
       "id": "l3",
@@ -346,7 +546,12 @@
       "node_ranks": [
         1
       ],
-      "doc_ranks": []
+      "doc_ranks": [],
+      "output": {
+        "visible": 1,
+        "detail": 1,
+        "chars": 14290
+      }
     },
     {
       "id": "l4",
@@ -355,7 +560,12 @@
       "node_ranks": [
         1
       ],
-      "doc_ranks": []
+      "doc_ranks": [],
+      "output": {
+        "visible": 1,
+        "detail": 1,
+        "chars": 14261
+      }
     },
     {
       "id": "l5",
@@ -364,7 +574,12 @@
       "node_ranks": [
         1
       ],
-      "doc_ranks": []
+      "doc_ranks": [],
+      "output": {
+        "visible": 1,
+        "detail": 1,
+        "chars": 13756
+      }
     },
     {
       "id": "l6",
@@ -373,7 +588,12 @@
       "node_ranks": [
         1
       ],
-      "doc_ranks": []
+      "doc_ranks": [],
+      "output": {
+        "visible": 1,
+        "detail": 1,
+        "chars": 13381
+      }
     },
     {
       "id": "l7",
@@ -382,7 +602,12 @@
       "node_ranks": [
         1
       ],
-      "doc_ranks": []
+      "doc_ranks": [],
+      "output": {
+        "visible": 1,
+        "detail": 1,
+        "chars": 14048
+      }
     },
     {
       "id": "l8",
@@ -391,7 +616,12 @@
       "node_ranks": [
         1
       ],
-      "doc_ranks": []
+      "doc_ranks": [],
+      "output": {
+        "visible": 1,
+        "detail": 1,
+        "chars": 13755
+      }
     },
     {
       "id": "e1",
@@ -400,7 +630,12 @@
       "node_ranks": [
         1
       ],
-      "doc_ranks": []
+      "doc_ranks": [],
+      "output": {
+        "visible": 1,
+        "detail": 1,
+        "chars": 13893
+      }
     },
     {
       "id": "e2",
@@ -409,7 +644,12 @@
       "node_ranks": [
         1
       ],
-      "doc_ranks": []
+      "doc_ranks": [],
+      "output": {
+        "visible": 1,
+        "detail": 1,
+        "chars": 14045
+      }
     },
     {
       "id": "e3",
@@ -418,7 +658,12 @@
       "node_ranks": [
         1
       ],
-      "doc_ranks": []
+      "doc_ranks": [],
+      "output": {
+        "visible": 1,
+        "detail": 1,
+        "chars": 13874
+      }
     },
     {
       "id": "e4",
@@ -427,7 +672,12 @@
       "node_ranks": [
         1
       ],
-      "doc_ranks": []
+      "doc_ranks": [],
+      "output": {
+        "visible": 1,
+        "detail": 1,
+        "chars": 13718
+      }
     },
     {
       "id": "e5",
@@ -436,7 +686,12 @@
       "node_ranks": [
         1
       ],
-      "doc_ranks": []
+      "doc_ranks": [],
+      "output": {
+        "visible": 1,
+        "detail": 1,
+        "chars": 13222
+      }
     },
     {
       "id": "e6",
@@ -445,7 +700,12 @@
       "node_ranks": [
         1
       ],
-      "doc_ranks": []
+      "doc_ranks": [],
+      "output": {
+        "visible": 1,
+        "detail": 1,
+        "chars": 13995
+      }
     },
     {
       "id": "e7",
@@ -454,7 +714,12 @@
       "node_ranks": [
         1
       ],
-      "doc_ranks": []
+      "doc_ranks": [],
+      "output": {
+        "visible": 1,
+        "detail": 1,
+        "chars": 14365
+      }
     },
     {
       "id": "e8",
@@ -463,7 +728,12 @@
       "node_ranks": [
         1
       ],
-      "doc_ranks": []
+      "doc_ranks": [],
+      "output": {
+        "visible": 1,
+        "detail": 1,
+        "chars": 13460
+      }
     },
     {
       "id": "d1",
@@ -472,7 +742,12 @@
       "node_ranks": [],
       "doc_ranks": [
         1
-      ]
+      ],
+      "output": {
+        "visible": 1,
+        "detail": 1,
+        "chars": 14352
+      }
     },
     {
       "id": "d2",
@@ -481,7 +756,12 @@
       "node_ranks": [],
       "doc_ranks": [
         1
-      ]
+      ],
+      "output": {
+        "visible": 1,
+        "detail": 1,
+        "chars": 13562
+      }
     },
     {
       "id": "d3",
@@ -490,7 +770,12 @@
       "node_ranks": [],
       "doc_ranks": [
         1
-      ]
+      ],
+      "output": {
+        "visible": 1,
+        "detail": 1,
+        "chars": 14442
+      }
     },
     {
       "id": "d4",
@@ -499,7 +784,12 @@
       "node_ranks": [],
       "doc_ranks": [
         1
-      ]
+      ],
+      "output": {
+        "visible": 1,
+        "detail": 1,
+        "chars": 14168
+      }
     },
     {
       "id": "d5",
@@ -508,7 +798,12 @@
       "node_ranks": [],
       "doc_ranks": [
         1
-      ]
+      ],
+      "output": {
+        "visible": 1,
+        "detail": 1,
+        "chars": 14547
+      }
     },
     {
       "id": "d6",
@@ -517,7 +812,12 @@
       "node_ranks": [],
       "doc_ranks": [
         1
-      ]
+      ],
+      "output": {
+        "visible": 1,
+        "detail": 1,
+        "chars": 13390
+      }
     },
     {
       "id": "d7",
@@ -526,7 +826,12 @@
       "node_ranks": [],
       "doc_ranks": [
         1
-      ]
+      ],
+      "output": {
+        "visible": 1,
+        "detail": 1,
+        "chars": 13472
+      }
     },
     {
       "id": "d8",
@@ -535,7 +840,12 @@
       "node_ranks": [],
       "doc_ranks": [
         1
-      ]
+      ],
+      "output": {
+        "visible": 1,
+        "detail": 1,
+        "chars": 14114
+      }
     }
   ]
 }

@@ -130,7 +130,9 @@ fn baseline_matches_committed_files() {
     let f = load();
     let raw = std::fs::read(fixture_path("queries.baseline.json")).unwrap();
     let base: EvalReport = serde_json::from_slice(&raw).unwrap();
-    assert_eq!(base.v, 1);
+    assert_eq!(base.v, 2);
+    assert!(base.overall.output.is_some());
+    assert!(base.queries.iter().all(|q| q.output.is_some()));
     assert_eq!(base.engine, EvalEngine::Sqlite);
     assert_eq!(base.queries_sha256, content_sha256(&f.queries));
     assert_eq!(base.corpus_sha256, Some(content_sha256(&f.corpus)));
