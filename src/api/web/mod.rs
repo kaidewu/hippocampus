@@ -1,11 +1,16 @@
 mod activity;
 mod assets;
 mod detail;
+mod dictionary;
 mod graph;
 mod library;
+mod persona;
+mod relation;
 mod search;
 mod session;
 mod settings;
+mod suggest;
+mod timeline;
 
 use std::sync::Arc;
 
@@ -55,7 +60,10 @@ pub fn routes(
         )
         .route("/api/search", get(search::search))
         .route("/api/search/facets", get(search::facets))
+        .route("/api/suggest", get(suggest::suggest))
         .route("/api/graph", get(graph::graph))
+        .route("/api/persona", get(persona::persona))
+        .route("/api/dictionary", get(dictionary::dictionary))
         .route("/api/activity", get(activity::activity))
         .route("/api/activity/facets", get(activity::facets))
         .route("/api/settings", get(settings::settings))
@@ -72,6 +80,10 @@ pub fn routes(
         .route("/api/nodes/{key}/documents", get(detail::node_documents))
         .route("/api/nodes/{key}/history", get(detail::node_history))
         .route("/api/docs/{key}", get(detail::document))
+        .route("/api/relation", get(relation::relation))
+        .route("/api/timeline/periods", get(timeline::periods))
+        .route("/api/timeline/memories", get(timeline::memories))
+        .route("/api/timeline/choices", get(timeline::choices))
         .route("/api", any(api_fallback))
         .route("/api/{*rest}", any(api_fallback))
         .layer(DefaultBodyLimit::max(LOGIN_BODY_LIMIT))

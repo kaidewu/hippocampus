@@ -12,4 +12,27 @@ if (!HTMLDialogElement.prototype.showModal) {
   };
 }
 
-afterEach(cleanup);
+if (!globalThis.IntersectionObserver) {
+  globalThis.IntersectionObserver = class FakeIntersectionObserver {
+    constructor(private readonly callback: IntersectionObserverCallback) {}
+    observe(target: Element) {
+      queueMicrotask(() =>
+        this.callback([{ isIntersecting: true, target } as IntersectionObserverEntry], this as unknown as IntersectionObserver),
+      );
+    }
+    unobserve() {}
+    disconnect() {}
+    takeRecords(): IntersectionObserverEntry[] {
+      return [];
+    }
+  } as unknown as typeof IntersectionObserver;
+}
+
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+  sessionStorage.clear();
+  document.documentElement.removeAttribute("data-concealed");
+  document.documentElement.removeAttribute("data-palette");
+  document.documentElement.removeAttribute("data-scheme");
+});

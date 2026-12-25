@@ -19,12 +19,19 @@ describe("DeviceTable", () => {
         onRevoke={() => {}}
       />,
     );
-    expect(screen.getByText("Up to date")).toBeInTheDocument();
+    expect(screen.getByText("Up to date, at change 1,240")).toBeInTheDocument();
     expect(screen.getByText("At change 1,204 of 1,240")).toBeInTheDocument();
     expect(screen.getByText("Not synced yet")).toBeInTheDocument();
     expect(screen.getByText("Never synced")).toBeInTheDocument();
     expect(screen.getByText("Device 0193abcd")).toBeInTheDocument();
     expect(screen.getAllByText("2026-03-02 09:05")).toHaveLength(2);
+  });
+
+  it("says where a revoked device stopped, even at the head", () => {
+    const revoked_at = new Date(2026, 2, 3).getTime();
+    render(<DeviceTable caption="Revoked devices" head={1240} devices={[dev({ revoked_at }), dev({ token_id: "t2", revoked_at, pull_cursor: null })]} />);
+    expect(screen.getByText("Stopped at change 1,240")).toBeInTheDocument();
+    expect(screen.getByText("Not synced yet")).toBeInTheDocument();
   });
 
   it("names the device on the revoke button", async () => {

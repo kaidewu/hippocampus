@@ -68,7 +68,7 @@ describe("PasswordForm", () => {
     api.changePassword.mockRejectedValue(new ApiError(400, { error: "invalid_password" }));
     mount();
     await submit();
-    await screen.findByText(/16 to 256 characters/);
+    expect(await screen.findByText("New password is not valid.")).toHaveAttribute("role", "alert");
     expect(screen.getByText(/16 to 256 characters/)).toHaveClass("form-error");
     expect(screen.getByLabelText("New password")).toHaveAttribute("aria-invalid", "true");
   });

@@ -184,6 +184,15 @@ pub struct DocumentRow {
     pub created_at: i64,
 }
 
+#[derive(Clone, Debug)]
+pub struct RelationRow {
+    pub note: Option<String>,
+    pub recorded_at: i64,
+    pub source: Option<DocumentRow>,
+    /// The edge was saved with a document that has since been forgotten.
+    pub had_source: bool,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum EdgeDir {
     Out,
@@ -226,6 +235,13 @@ pub struct EdgePair {
 }
 
 #[derive(Clone, Debug)]
+pub struct GraphEdgeRow {
+    pub src: Uuid,
+    pub dst: Uuid,
+    pub edge_type: String,
+}
+
+#[derive(Clone, Debug)]
 pub struct GraphNodeRow {
     pub node: NodeRef,
     pub prev_handle: Option<String>,
@@ -235,7 +251,7 @@ pub struct GraphNodeRow {
 #[derive(Clone, Debug, Default)]
 pub struct GraphRows {
     pub nodes: Vec<GraphNodeRow>,
-    pub edges: Vec<EdgePair>,
+    pub edges: Vec<GraphEdgeRow>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -521,6 +537,37 @@ pub struct NodeListRow {
 }
 
 #[derive(Clone, Debug)]
+pub struct PeriodRow {
+    pub period: String,
+    pub total: u64,
+}
+
+#[derive(Clone, Debug)]
+pub struct TimelineRow {
+    pub id: Uuid,
+    pub handle_key: String,
+    pub kind: DocKind,
+    pub author: Author,
+    pub client: String,
+    pub lang: LangTag,
+    pub head: String,
+    pub occurred_at: Option<String>,
+    pub created_at: i64,
+}
+
+#[derive(Clone, Debug)]
+pub struct DictionaryRow {
+    pub entry: NodeListRow,
+    pub aliases: Vec<String>,
+}
+
+#[derive(Clone, Debug)]
+pub struct SuggestRow {
+    pub node: NodeRef,
+    pub alias: Option<String>,
+}
+
+#[derive(Clone, Debug)]
 pub struct DocListRow {
     pub doc: DocRef,
     pub author: Author,
@@ -618,6 +665,19 @@ pub trait Storage: Send + Sync {
         at: &PageAt,
         limit: u32,
     ) -> Result<ListRows<NodeListRow>, StorageError>;
+    /// Live pages whose folded name or alias contains `folded`, best match first.
+    async fn suggest_nodes(
+        &self,
+        folded: &str,
+        limit: u32,
+    ) -> Result<Vec<SuggestRow>, StorageError>;
+    /// Live `Term` pages and pages with an alias, A to Z; `folded` filters by name or alias.
+    async fn list_dictionary(
+        &self,
+        folded: Option<&str>,
+        at: &PageAt,
+        limit: u32,
+    ) -> Result<ListRows<DictionaryRow>, StorageError>;
     async fn list_documents(
         &self,
         f: &DocListFilter,
@@ -625,6 +685,20 @@ pub trait Storage: Send + Sync {
         at: &PageAt,
         limit: u32,
     ) -> Result<ListRows<DocListRow>, StorageError>;
+    /// Live documents linked to all of `nodes`, counted by year, or by month inside `year`.
+    async fn timeline_periods(
+        &self,
+        year: Option<&str>,
+        nodes: &[Uuid],
+    ) -> Result<Vec<PeriodRow>, StorageError>;
+    async fn timeline_memories(
+        &self,
+        period: &str,
+        nodes: &[Uuid],
+        at: &PageAt,
+        limit: u32,
+    ) -> Result<ListRows<TimelineRow>, StorageError>;
+    async fn timeline_choices(&self, node: Option<Uuid>) -> Result<Vec<NodeRef>, StorageError>;
     async fn node_history(
         &self,
         node: Uuid,
@@ -632,6 +706,7 @@ pub trait Storage: Send + Sync {
         limit: u32,
     ) -> Result<NodeHistoryRows, StorageError>;
     async fn document_original(&self, id: Uuid) -> Result<Option<OriginalText>, StorageError>;
+    async fn relation(&self, edge: Uuid) -> Result<Option<RelationRow>, StorageError>;
     async fn list_conversations(
         &self,
         at: &PageAt,

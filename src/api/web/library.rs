@@ -5,6 +5,7 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use uuid::Uuid;
 
+use super::detail::detail_failure;
 use super::session::{WebState, unauthorized};
 use super::{failure, invalid};
 use crate::api::link::error_response;
@@ -87,6 +88,6 @@ pub async fn conversation(
     match state.library.conversation(id).await {
         Ok(Some(detail)) => Json(detail).into_response(),
         Ok(None) => error_response(StatusCode::NOT_FOUND, "not_found", None),
-        Err(e) => failure(e),
+        Err(e) => detail_failure(e),
     }
 }

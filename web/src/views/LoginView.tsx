@@ -3,7 +3,9 @@ import { useEffect, useState, type FormEvent } from "react";
 import { ApiError } from "../api/client";
 import { getSession, login } from "../api/session";
 import { PasswordField } from "../components/PasswordField";
+import { Wordmark } from "../components/Wordmark";
 import { safeNext } from "../lib/safeNext";
+import { rotateTrailEpoch } from "../lib/trail";
 
 const ERROR_ID = "login-error";
 
@@ -39,6 +41,7 @@ export function LoginView({ next }: { next?: string }) {
     setError(null);
     try {
       await login({ password });
+      rotateTrailEpoch();
       router.history.push(destination);
     } catch (err) {
       setError(messageFor(err));
@@ -47,9 +50,11 @@ export function LoginView({ next }: { next?: string }) {
   };
 
   return (
-    <main className="login">
-      <form className="login-card" onSubmit={(e) => void submit(e)} aria-labelledby="login-title">
-        <h1 id="login-title">Sign in to Hippocampus</h1>
+    <main className="wiki-login">
+      <h1>
+        <Wordmark />
+      </h1>
+      <form onSubmit={(e) => void submit(e)} aria-label="Sign in">
         <input type="text" name="username" value="admin" autoComplete="username" readOnly hidden />
         <PasswordField
           label="Admin password"

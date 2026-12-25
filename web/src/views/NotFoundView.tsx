@@ -7,7 +7,7 @@ export function NotFoundView() {
       <h1>Page not found</h1>
       <EmptyState
         message="Nothing lives at this address."
-        action={<Link to="/search" search={{ q: "" }} className="button">Go to search</Link>}
+        action={<Link to="/" className="button">Go to search</Link>}
       />
     </main>
   );

@@ -1,4 +1,4 @@
-import type { Author, DocKind, TurnRole } from "../types/api";
+import type { Author, DocKind, PersonaSection, TurnRole } from "../types/api";
 
 const languages = new Intl.DisplayNames(["en"], { type: "language" });
 
@@ -47,6 +47,22 @@ export function deviceLabel(device: string): string {
   return /^[0-9a-f]{8}-/i.test(device) ? `Device ${device.slice(0, 8)}` : device;
 }
 
+const monthYear = new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
+const fullDay = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+
+/** A stored occurrence date at its own precision. No month or day is ever invented. */
+export function occurrenceLabel(value: string): string {
+  const [, year, month, day] = /^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?$/.exec(value) ?? [];
+  if (year && !month) return year;
+  if (year) {
+    const date = new Date(0);
+    date.setUTCFullYear(Number(year), Number(month) - 1, Number(day ?? 1));
+    // A day past the month's end rolls over, so it is checked against what was stored.
+    if (date.toISOString().startsWith(day ? value : `${value}-01`)) return (day ? fullDay : monthYear).format(date);
+  }
+  return `Date recorded as “${value}”`;
+}
+
 export function localDay(ms: number): string {
   return formatWhen(ms).slice(0, 10);
 }
@@ -54,3 +70,10 @@ export function localDay(ms: number): string {
 const count = new Intl.NumberFormat("en");
 
 export const countLabel = (n: number): string => count.format(n);
+
+const PERSONA_LABELS: Record<PersonaSection, string> = {
+  profile: "Profile", identity: "Identity", ideology_values: "Values", tastes_likes: "Preferences",
+  dislikes_boundaries: "Boundaries", communication_patterns: "Communication patterns",
+};
+
+export const personaLabel = (section: PersonaSection): string => PERSONA_LABELS[section];

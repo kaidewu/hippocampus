@@ -41,10 +41,13 @@ function Block({ block }: { block: TurnBlock }) {
 
 function TurnView({ turn, index }: { turn: Turn; index: number }) {
   const id = `turn-${index}`;
+  const owner = turn.role === "user" && !turn.subagent;
+  const aside = turn.role === "system" || turn.role === "tool";
+  const delegated = turn.role === "user" && turn.subagent;
   return (
-    <article className="turn" aria-labelledby={id}>
+    <article className={owner ? "turn turn-user" : aside ? "turn turn-aside" : "turn"} aria-labelledby={id}>
       <h2 id={id} className="turn-head">
-        {roleLabel(turn.role)}
+        {delegated ? "Prompt" : roleLabel(turn.role)}
         {turn.at && <> <time>{clock(turn.at)}</time></>}
         {turn.subagent && " · subagent"}
       </h2>

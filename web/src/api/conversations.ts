@@ -1,4 +1,4 @@
-import { keepPreviousData, queryOptions } from "@tanstack/react-query";
+import { queryOptions } from "@tanstack/react-query";
 import type { ConversationDetail, ConversationItem, CursorParams, ListPage } from "../types/api";
 import { apiFetch } from "./client";
 import { stringifySearch } from "../lib/searchParams";
@@ -13,7 +13,6 @@ export const conversationsQueryOptions = (params: CursorParams) =>
   queryOptions({
     queryKey: ["conversations", params] as const,
     queryFn: () => getConversations(params),
-    placeholderData: keepPreviousData,
   });
 
 export const conversationQueryOptions = (id: string) =>

@@ -6,9 +6,9 @@ describe("safeNext", () => {
     expect(safeNext("/library?t=x")).toBe("/library?t=x");
   });
   it.each(["//evil.test", "/\\evil", "https://evil.test", "", null, undefined, 5])(
-    "falls back to /search for %j",
+    "falls back to / for %j",
     (value) => {
-      expect(safeNext(value)).toBe("/search");
+      expect(safeNext(value)).toBe("/");
     },
   );
 });

@@ -5,7 +5,7 @@ use super::{doc_ref, node_ref, parse_col, uuid_col};
 use crate::domain::{Author, LangTag};
 use crate::storage::{
     ConversationRow, DateSort, DocListFilter, DocListRow, ListRows, NodeListFilter, NodeListRow,
-    NodeSort, PageAt, StorageError,
+    NodeSort, PageAt, StorageError, SuggestRow,
 };
 
 // ponytail: full scan plus sort is sub-millisecond at today's sizes; past ~50k documents add an
@@ -117,6 +117,20 @@ const CONVS_COUNT: &str = "SELECT count(*) FROM conversations";
 const CONV_DETAIL: &str = "SELECT id, client, external_id, title, project, started_at, ended_at, \
      msg_count, COALESCE(started_at, created_at) AS sort_ms, text FROM conversations WHERE id = $1";
 
+const SUGGEST: &str = "WITH hits AS ( \
+       SELECT id AS node_id, name_norm AS norm, NULL::text AS alias, 0 AS via FROM nodes \
+       WHERE deleted_at IS NULL AND strpos(name_norm, $1) > 0 \
+       UNION ALL \
+       SELECT a.node_id, a.alias_norm, a.alias, 1 FROM node_aliases a JOIN nodes n ON n.id = a.node_id \
+       WHERE n.deleted_at IS NULL AND strpos(a.alias_norm, $1) > 0), \
+     ranked AS (SELECT node_id, alias, norm, via + CASE WHEN norm = $1 THEN 0 \
+       WHEN strpos(norm, $1) = 1 THEN 2 WHEN strpos(norm, ' ' || $1) > 0 THEN 4 ELSE 6 END AS rank \
+       FROM hits), \
+     best AS (SELECT node_id, alias, rank, \
+       row_number() OVER (PARTITION BY node_id ORDER BY rank, norm) AS n FROM ranked) \
+     SELECT n.id, n.handle, n.type, n.name, b.alias FROM best b JOIN nodes n ON n.id = b.node_id \
+     WHERE b.n = 1 ORDER BY b.rank, n.name_norm, n.created_at, n.id LIMIT $2";
+
 fn conversation_row(row: &sqlx::postgres::PgRow) -> Result<ConversationRow, StorageError> {
     Ok(ConversationRow {
         id: uuid_col(row, "id")?,
@@ -178,6 +192,27 @@ pub(super) async fn nodes(
         rows,
         total: total as u64,
     })
+}
+
+// ponytail: one scan of names and aliases per lookup; a trigram index per engine if it gets slow.
+pub(super) async fn suggest(
+    pool: &PgPool,
+    folded: &str,
+    limit: u32,
+) -> Result<Vec<SuggestRow>, StorageError> {
+    let rows = sqlx::query(SUGGEST)
+        .bind(folded)
+        .bind(i64::from(limit))
+        .fetch_all(pool)
+        .await?;
+    rows.iter()
+        .map(|r| {
+            Ok(SuggestRow {
+                node: node_ref(r)?,
+                alias: r.try_get("alias")?,
+            })
+        })
+        .collect()
 }
 
 pub(super) async fn documents(

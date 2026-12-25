@@ -54,6 +54,19 @@ pub struct PersonaPage {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct LivingSection {
+    pub section: PersonaSection,
+    pub content: Option<String>,
+    pub updated_by: Option<String>,
+    pub updated_at: Option<i64>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct LivingPersona {
+    pub sections: Vec<LivingSection>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub enum PersonaOutcome {
     Written {
         section: PersonaSection,

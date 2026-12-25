@@ -2,8 +2,9 @@ use sqlx::{PgPool, Row};
 use uuid::Uuid;
 
 use super::apply::logged;
+use super::document_row;
 use crate::domain::LangTag;
-use crate::storage::{HistoryKey, NodeHistoryRows, OriginalText, StorageError};
+use crate::storage::{HistoryKey, NodeHistoryRows, OriginalText, RelationRow, StorageError};
 
 // ponytail: the edge leg scans every edge/create row and parses its JSON per request; add a
 // (entity, op) partial index per engine if history gets slow.
@@ -18,6 +19,21 @@ SELECT seq, change_id, device_id, hlc, entity, entity_id, op, payload FROM chang
 WHERE entity_id IN (SELECT id FROM keys) AND payload <> 'null' AND op <> 'redact' \
   AND ($2 IS NULL OR (hlc, seq) < ($2, $3)) \
 ORDER BY hlc DESC, seq DESC LIMIT $4";
+
+// One statement: with separate reads, a forget in between would turn "forgotten" into "none".
+// The stamp names the winning create change, which after a merge carries another edge id.
+const RELATION: &str = "\
+SELECT e.note, e.created_at AS edge_created_at, d.id, d.handle, d.kind, d.author, d.client, \
+  d.lang, d.text, d.text_hash, d.occurred_at, d.created_at, \
+  COALESCE(d.occurred_at, to_char(to_timestamp(d.created_at / 1000.0) AT TIME ZONE 'UTC', 'YYYY-MM-DD')) AS date_label, \
+  (e.source_doc_id IS NOT NULL OR EXISTS ( \
+    SELECT 1 FROM stamps s \
+    JOIN changes c ON c.hlc = s.hlc AND c.device_id = s.device_id \
+      AND c.entity = 'edge' AND c.op = 'create' \
+    JOIN tombstones t ON t.entity_id = (c.payload::jsonb ->> 'source_doc_id')::uuid \
+    WHERE s.key = e.id AND s.field = 'create')) AS had_source \
+FROM edges e LEFT JOIN documents d ON d.id = e.source_doc_id AND d.deleted_at IS NULL \
+WHERE e.id = $1 AND e.deleted_at IS NULL";
 
 const LOSERS: &str = "SELECT loser_id FROM node_redirects WHERE survivor_id = $1";
 const ORIGINAL: &str = "SELECT lang, text FROM originals \
@@ -58,5 +74,28 @@ pub(super) async fn document_original(
         lang: LangTag::new(&row.try_get::<String, _>("lang")?)
             .map_err(|_| StorageError::Corrupt("bad lang tag"))?,
         text: row.try_get("text")?,
+    }))
+}
+
+pub(super) async fn relation(
+    pool: &PgPool,
+    edge: Uuid,
+) -> Result<Option<RelationRow>, StorageError> {
+    let Some(row) = sqlx::query(RELATION)
+        .bind(edge)
+        .fetch_optional(pool)
+        .await?
+    else {
+        return Ok(None);
+    };
+    let source = match row.try_get::<Option<Uuid>, _>("id")? {
+        Some(_) => Some(document_row(&row)?),
+        None => None,
+    };
+    Ok(Some(RelationRow {
+        note: row.try_get("note")?,
+        recorded_at: row.try_get("edge_created_at")?,
+        source,
+        had_source: row.try_get("had_source")?,
     }))
 }

@@ -60,7 +60,7 @@ pub struct ConversationListParams {
 }
 
 #[derive(Clone, Copy)]
-enum TextKey {
+pub(super) enum TextKey {
     None,
     NodeName,
     DocLabel,
@@ -113,7 +113,7 @@ fn decode(raw: &str, path: &str, kind: TextKey) -> Result<PageKey, FieldError> {
     })
 }
 
-fn page_at(
+pub(super) fn page_at(
     after: &Option<String>,
     before: &Option<String>,
     kind: TextKey,
@@ -126,7 +126,7 @@ fn page_at(
     }
 }
 
-fn encode(ms: i64, id: Uuid, text: Option<&str>) -> String {
+pub(super) fn encode(ms: i64, id: Uuid, text: Option<&str>) -> String {
     let mut out = format!("{ms}.{}", id.simple());
     if let Some(t) = text {
         out.push('.');

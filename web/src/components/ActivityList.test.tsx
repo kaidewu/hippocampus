@@ -38,7 +38,8 @@ describe("ActivityList", () => {
     expect(text[0]).toContain("Created entity Alder (Person)");
     expect(text[1]).toContain("Saved 2026-03-02 Journal");
     expect(text[2]).toContain("Linked Bea knows Alder");
-    expect(text[3]).toContain("Set persona: tastes likes");
+    expect(text[3]).toContain("Set persona: Preferences");
+    expect(screen.getByRole("link", { name: "Preferences" })).toHaveAttribute("href", "/persona");
     expect(text[4]).toContain("Captured a conversation");
     expect(screen.getAllByRole("link", { name: "Alder" })[0]).toHaveAttribute("href", "/nodes/alder1");
     expect(screen.getByRole("link", { name: "Captured a conversation" })).toHaveAttribute("href", "/conversations/c1");

@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef } from "react";
+import { PrivacyButton } from "./PrivacyButton";
 
 interface ConfirmDialogProps {
   open: boolean;
@@ -32,6 +33,7 @@ export function ConfirmDialog({ open, title, body, confirmLabel, pending, error,
       <p>{body}</p>
       {error && <p role="alert" className="form-error">{error}</p>}
       <div className="dialog-actions">
+        <PrivacyButton />
         <button ref={cancel} type="button" autoFocus onClick={onCancel}>Cancel</button>
         <button type="button" className="danger" disabled={pending} aria-busy={pending || undefined} onClick={onConfirm}>
           {confirmLabel}

@@ -32,7 +32,7 @@ fn unknown(given: &str) -> ServiceError {
     )
 }
 
-fn key_of(given: &str, kind: HandleKind) -> Result<String, ServiceError> {
+pub(super) fn key_of(given: &str, kind: HandleKind) -> Result<String, ServiceError> {
     match parse_handle(given) {
         Ok((k, key)) if k == kind => Ok(key),
         Ok(_) => Err(invalid(
@@ -287,6 +287,8 @@ impl LibraryService {
         Ok(DocumentDetail {
             handle,
             date: doc.doc.date_label,
+            occurred_at: doc.occurred_at,
+            saved_at: doc.created_at,
             kind: doc.doc.kind,
             lang: doc.lang.as_str().to_owned(),
             author: doc.author,

@@ -10,10 +10,11 @@ use uuid::Uuid;
 
 use super::{
     ActivityFacetRows, ActivityFilter, BriefRows, ConversationRef, ConversationRow, DateSort,
-    DocLine, DocListFilter, DocListRow, DocRef, DocumentRow, EdgeDir, EdgeRow, EmbedSources,
-    GraphRows, HistoryKey, ListRows, LoggedChange, NodeCardRows, NodeHistoryRows, NodeListFilter,
-    NodeListRow, NodeRef, NodeSort, OriginalText, OwnerVectors, PageAt, PersonaRow, PersonaVersion,
-    Purge, SnapshotRows, Storage, StorageError, WriteTx, sqlite::CLOUD_DEVICE_ID,
+    DictionaryRow, DocLine, DocListFilter, DocListRow, DocRef, DocumentRow, EdgeDir, EdgeRow,
+    EmbedSources, GraphRows, HistoryKey, ListRows, LoggedChange, NodeCardRows, NodeHistoryRows,
+    NodeListFilter, NodeListRow, NodeRef, NodeSort, OriginalText, OwnerVectors, PageAt, PeriodRow,
+    PersonaRow, PersonaVersion, Purge, RelationRow, SnapshotRows, Storage, StorageError,
+    SuggestRow, TimelineRow, WriteTx, sqlite::CLOUD_DEVICE_ID,
 };
 use crate::domain::handle::{render, shortest_unique_len};
 use crate::domain::{
@@ -24,11 +25,13 @@ mod activity;
 mod apply;
 mod auth;
 mod detail;
+mod dictionary;
 mod embeddings;
 mod graph;
 mod library;
 mod persona;
 mod recall;
+mod timeline;
 mod write;
 
 use write::PgWriteTx;
@@ -184,6 +187,20 @@ fn doc_ref(row: &PgRow) -> Result<DocRef, StorageError> {
     })
 }
 
+pub(super) fn document_row(r: &PgRow) -> Result<DocumentRow, StorageError> {
+    Ok(DocumentRow {
+        doc: doc_ref(r)?,
+        author: parse_col::<Author>(r, "author", "unknown author")?,
+        client: r.try_get("client")?,
+        lang: LangTag::new(&r.try_get::<String, _>("lang")?)
+            .map_err(|_| StorageError::Corrupt("bad lang tag"))?,
+        text: r.try_get("text")?,
+        text_hash: r.try_get("text_hash")?,
+        occurred_at: r.try_get("occurred_at")?,
+        created_at: r.try_get("created_at")?,
+    })
+}
+
 pub(super) fn prefix_range(prefix: &str) -> (String, String) {
     (prefix.to_owned(), format!("{prefix}\u{10ffff}"))
 }
@@ -317,20 +334,7 @@ impl Storage for PgStorage {
         .bind(id)
         .fetch_optional(&self.pool)
         .await?;
-        row.map(|r| {
-            Ok(DocumentRow {
-                doc: doc_ref(&r)?,
-                author: parse_col::<Author>(&r, "author", "unknown author")?,
-                client: r.try_get("client")?,
-                lang: LangTag::new(&r.try_get::<String, _>("lang")?)
-                    .map_err(|_| StorageError::Corrupt("bad lang tag"))?,
-                text: r.try_get("text")?,
-                text_hash: r.try_get("text_hash")?,
-                occurred_at: r.try_get("occurred_at")?,
-                created_at: r.try_get("created_at")?,
-            })
-        })
-        .transpose()
+        row.as_ref().map(document_row).transpose()
     }
 
     async fn document_nodes(&self, id: Uuid) -> Result<Vec<NodeRef>, StorageError> {
@@ -534,6 +538,23 @@ impl Storage for PgStorage {
         library::nodes(&self.pool, f, sort, at, limit).await
     }
 
+    async fn suggest_nodes(
+        &self,
+        folded: &str,
+        limit: u32,
+    ) -> Result<Vec<SuggestRow>, StorageError> {
+        library::suggest(&self.pool, folded, limit).await
+    }
+
+    async fn list_dictionary(
+        &self,
+        folded: Option<&str>,
+        at: &PageAt,
+        limit: u32,
+    ) -> Result<ListRows<DictionaryRow>, StorageError> {
+        dictionary::list(&self.pool, folded, at, limit).await
+    }
+
     async fn list_documents(
         &self,
         f: &DocListFilter,
@@ -542,6 +563,28 @@ impl Storage for PgStorage {
         limit: u32,
     ) -> Result<ListRows<DocListRow>, StorageError> {
         library::documents(&self.pool, f, sort, at, limit).await
+    }
+
+    async fn timeline_periods(
+        &self,
+        year: Option<&str>,
+        nodes: &[Uuid],
+    ) -> Result<Vec<PeriodRow>, StorageError> {
+        timeline::periods(&self.pool, year, nodes).await
+    }
+
+    async fn timeline_memories(
+        &self,
+        period: &str,
+        nodes: &[Uuid],
+        at: &PageAt,
+        limit: u32,
+    ) -> Result<ListRows<TimelineRow>, StorageError> {
+        timeline::memories(&self.pool, period, nodes, at, limit).await
+    }
+
+    async fn timeline_choices(&self, node: Option<Uuid>) -> Result<Vec<NodeRef>, StorageError> {
+        timeline::choices(&self.pool, node).await
     }
 
     async fn node_history(
@@ -555,6 +598,10 @@ impl Storage for PgStorage {
 
     async fn document_original(&self, id: Uuid) -> Result<Option<OriginalText>, StorageError> {
         detail::document_original(&self.pool, id).await
+    }
+
+    async fn relation(&self, edge: Uuid) -> Result<Option<RelationRow>, StorageError> {
+        detail::relation(&self.pool, edge).await
     }
 
     async fn list_conversations(

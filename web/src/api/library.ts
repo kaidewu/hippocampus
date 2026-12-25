@@ -1,4 +1,4 @@
-import { keepPreviousData, queryOptions } from "@tanstack/react-query";
+import { queryOptions } from "@tanstack/react-query";
 import type { LibraryDoc, LibraryNode, LibraryParams, ListPage } from "../types/api";
 import { apiFetch } from "./client";
 import { libraryApiQuery } from "../lib/libraryParams";
@@ -16,12 +16,10 @@ export const libraryNodesQueryOptions = (params: LibraryParams) =>
   queryOptions({
     queryKey: ["library", "entities", params] as const,
     queryFn: () => getLibraryNodes(params),
-    placeholderData: keepPreviousData,
   });
 
 export const libraryDocumentsQueryOptions = (params: LibraryParams) =>
   queryOptions({
     queryKey: ["library", "documents", params] as const,
     queryFn: () => getLibraryDocuments(params),
-    placeholderData: keepPreviousData,
   });

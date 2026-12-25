@@ -11,7 +11,10 @@
     "build": "vite build",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "lint": "eslint .",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:browser": "vite build && playwright test",
+    "review:graph": "vite build && node browser/server.ts --host 0.0.0.0",
+    "bench:graph": "node browser/bench.ts"
   },
   "dependencies": {
     "@fontsource-variable/newsreader": "5.3.0",
@@ -24,6 +27,7 @@
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
+    "@playwright/test": "1.66.1",
     "@testing-library/dom": "10.4.2",
     "@testing-library/jest-dom": "8.0.0",
     "@testing-library/react": "16.3.3",

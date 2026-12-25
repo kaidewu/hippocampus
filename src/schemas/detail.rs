@@ -105,6 +105,8 @@ pub struct DocumentDetail {
     pub text: String,
     pub nodes: Vec<EntityRef>,
     pub original: Option<DocOriginal>,
+    pub occurred_at: Option<String>,
+    pub saved_at: i64,
 }
 
 pub fn history_cursor(key: &HistoryKey) -> String {

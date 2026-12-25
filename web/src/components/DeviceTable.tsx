@@ -10,7 +10,8 @@ interface DeviceTableProps {
 
 function syncPosition(device: DeviceStatus, head: number): string {
   if (device.pull_cursor === null) return "Not synced yet";
-  if (device.pull_cursor >= head) return "Up to date";
+  if (device.revoked_at !== null) return `Stopped at change ${countLabel(device.pull_cursor)}`;
+  if (device.pull_cursor >= head) return `Up to date, at change ${countLabel(device.pull_cursor)}`;
   return `At change ${countLabel(device.pull_cursor)} of ${countLabel(head)}`;
 }
 

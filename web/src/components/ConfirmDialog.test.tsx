@@ -19,8 +19,8 @@ describe("ConfirmDialog", () => {
   it("puts autofocus Cancel first and confirm last", () => {
     render(<ConfirmDialog {...props} open onConfirm={() => {}} onCancel={() => {}} />);
     const buttons = screen.getAllByRole("button");
-    expect(buttons.map((b) => b.textContent)).toEqual(["Cancel", "Revoke device"]);
-    expect(buttons[0]).toHaveFocus();
+    expect(buttons.map((b) => b.getAttribute("aria-label") ?? b.textContent)).toEqual(["Hide the wiki", "Cancel", "Revoke device"]);
+    expect(buttons[1]).toHaveFocus();
   });
 
   it("maps the close event to cancel", () => {

@@ -137,7 +137,7 @@ covered in [`deploy/README.md`](deploy/README.md).
 ### `cargo install --git`
 
 ```sh
-cargo install --git https://github.com/kaidewu/hippocampus --tag v1.0.0 --locked hippocampus
+cargo install --git https://github.com/kaidewu/hippocampus --tag v1.2.0 --locked hippocampus
 ```
 
 Requirements: Rust **1.94** or newer; a C/C++ toolchain (`g++` on Debian/Ubuntu, Xcode Command Line

@@ -67,3 +67,5 @@ jobs:
         working-directory: web
       - run: pnpm lint && pnpm typecheck && pnpm test && pnpm build
         working-directory: web
+      - run: pnpm exec playwright test
+        working-directory: web

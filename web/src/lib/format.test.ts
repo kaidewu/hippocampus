@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { TurnRole } from "../types/api";
-import { authorLabel, countLabel, deviceLabel, durationLabel, edgeLabel, localDay, formatWhen, handleKey, kindLabel, langName, oneLine, roleLabel } from "./format";
+import { authorLabel, countLabel, deviceLabel, durationLabel, edgeLabel, localDay, formatWhen, handleKey, kindLabel, langName, oneLine, personaLabel, roleLabel } from "./format";
 
 describe("format", () => {
   it("names languages", () => {
@@ -56,5 +56,33 @@ describe("reading helpers", () => {
 
   it("formats counts with a fixed locale", () => {
     expect(countLabel(1204)).toBe("1,204");
+  });
+});
+
+describe("personaLabel", () => {
+  it("names the six sections", () => {
+    const sections = ["profile", "identity", "ideology_values", "tastes_likes", "dislikes_boundaries", "communication_patterns"] as const;
+    expect(sections.map(personaLabel)).toEqual(["Profile", "Identity", "Values", "Preferences", "Boundaries", "Communication patterns"]);
+  });
+});
+
+describe("occurrence dates", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("keeps each precision, in a time zone west of UTC", async () => {
+    vi.stubEnv("TZ", "America/Bogota");
+    vi.resetModules();
+    const { occurrenceLabel } = await import("./format");
+    expect(new Date("2026-03-01").getMonth()).toBe(1);
+    expect(occurrenceLabel("2026")).toBe("2026");
+    expect(occurrenceLabel("2026-03")).toBe("March 2026");
+    expect(occurrenceLabel("2026-03-01")).toBe("1 March 2026");
+  });
+
+  it("repeats a value that is not a date", async () => {
+    const { occurrenceLabel } = await import("./format");
+    for (const value of ["2026-02-30", "2026-13", "last spring"]) {
+      expect(occurrenceLabel(value)).toBe(`Date recorded as “${value}”`);
+    }
   });
 });

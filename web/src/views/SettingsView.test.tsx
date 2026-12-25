@@ -1,8 +1,9 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { RouterProvider, createMemoryHistory } from "@tanstack/react-router";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { storedPalette } from "../lib/appearance";
 import { ApiError } from "../api/client";
 import { createApp } from "../router";
 import type { DeviceStatus, SettingsResponse } from "../types/api";
@@ -40,7 +41,8 @@ describe("SettingsView", () => {
     api.getSettings.mockReturnValue(new Promise(() => {}));
     mount();
     expect(await screen.findByRole("status", { name: "Loading devices" })).toBeInTheDocument();
-    expect(screen.getByLabelText("Current password")).toBeInTheDocument();
+    expect(screen.getByRole("status", { name: "Loading password settings" })).toBeInTheDocument();
+    expect(screen.queryByLabelText("Current password")).toBeNull();
   });
 
   it("empty", async () => {
@@ -76,7 +78,7 @@ describe("SettingsView", () => {
     expect(api.revokeDevice.mock.calls[0]?.[0]).toBe("t1");
     expect(await screen.findByText("laptop revoked.")).toBeInTheDocument();
     expect(await screen.findByText("Revoked devices (1)")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Devices" })).toHaveFocus();
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Devices" })).toHaveFocus());
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
@@ -91,7 +93,7 @@ describe("SettingsView", () => {
 
   it("revoke failure shows an alert in the dialog", async () => {
     api.getSettings.mockResolvedValue(settings([dev("t1", "laptop")]));
-    api.revokeDevice.mockRejectedValue(new ApiError(409, { error: "already_revoked" }));
+    api.revokeDevice.mockRejectedValue(new ApiError(500, null));
     mount();
     await userEvent.click(await screen.findByRole("button", { name: "Revoke laptop" }));
     await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Revoke device" }));
@@ -103,5 +105,44 @@ describe("SettingsView", () => {
     mount();
     expect(await screen.findByText(/set by the deployment secret/)).toBeInTheDocument();
     expect(screen.queryByLabelText("Current password")).toBeNull();
+  });
+
+  describe("color theme", () => {
+    const radios = () => within(screen.getByRole("group", { name: "Color theme" })).getAllByRole("radio");
+
+    it("lists five palettes with Synapse checked by default", async () => {
+      api.getSettings.mockReturnValue(new Promise(() => {}));
+      mount();
+      await screen.findByRole("status", { name: "Loading devices" });
+      expect(radios().map((r) => r.getAttribute("value"))).toEqual(["synapse", "grove", "echo", "tide", "graphite"]);
+      expect(radios().filter((r) => (r as HTMLInputElement).checked).map((r) => r.getAttribute("value"))).toEqual(["synapse"]);
+    });
+
+    it("applies on click, moves with arrow keys, and persists across remount", async () => {
+      api.getSettings.mockResolvedValue(settings([]));
+      mount();
+      await userEvent.click(await screen.findByRole("radio", { name: "Grove" }));
+      expect(screen.getByRole("radio", { name: "Grove" })).toBeChecked();
+      expect(document.documentElement.dataset.palette).toBe("grove");
+      expect(storedPalette()).toBe("grove");
+      await userEvent.keyboard("{ArrowDown}");
+      expect(screen.getByRole("radio", { name: "Echo" })).toBeChecked();
+      expect(document.documentElement.dataset.palette).toBe("echo");
+      expect(api.getSettings).toHaveBeenCalledTimes(1);
+    });
+
+    it("remount shows the stored palette", async () => {
+      api.getSettings.mockResolvedValue(settings([]));
+      localStorage.setItem("hippocampus-palette", "echo");
+      mount();
+      expect(await screen.findByRole("radio", { name: "Echo" })).toBeChecked();
+    });
+
+    it("renders after a failed read", { timeout: 8000 }, async () => {
+      api.getSettings.mockRejectedValue(new ApiError(500, null));
+      mount();
+      expect(await screen.findByText("Could not load devices.", {}, { timeout: 4000 })).toBeInTheDocument();
+      expect(radios()).toHaveLength(5);
+    });
   });
 });

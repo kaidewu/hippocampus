@@ -15,10 +15,11 @@ use uuid::Uuid;
 
 use super::{
     ActivityFacetRows, ActivityFilter, BriefRows, ConversationRef, ConversationRow, DateSort,
-    DocLine, DocListFilter, DocListRow, DocRef, DocumentRow, EdgeDir, EdgeRow, EmbedSources,
-    GraphRows, HistoryKey, ListRows, LoggedChange, NodeCardRows, NodeHistoryRows, NodeListFilter,
-    NodeListRow, NodeRef, NodeSort, OriginalText, OwnerVectors, PageAt, PersonaRow, PersonaVersion,
-    Purge, SnapshotRows, Storage, StorageError, WriteTx,
+    DictionaryRow, DocLine, DocListFilter, DocListRow, DocRef, DocumentRow, EdgeDir, EdgeRow,
+    EmbedSources, GraphRows, HistoryKey, ListRows, LoggedChange, NodeCardRows, NodeHistoryRows,
+    NodeListFilter, NodeListRow, NodeRef, NodeSort, OriginalText, OwnerVectors, PageAt, PeriodRow,
+    PersonaRow, PersonaVersion, Purge, RelationRow, SnapshotRows, Storage, StorageError,
+    SuggestRow, TimelineRow, WriteTx,
 };
 use crate::domain::handle::{render, shortest_unique_len};
 use crate::domain::{
@@ -47,11 +48,13 @@ mod activity;
 mod apply;
 mod auth;
 mod detail;
+mod dictionary;
 mod embeddings;
 mod graph;
 mod library;
 mod persona;
 mod recall;
+mod timeline;
 mod write;
 
 pub use auth::changes_is_empty;
@@ -174,6 +177,20 @@ fn doc_ref(row: &SqliteRow) -> Result<DocRef, StorageError> {
         handle_key: row.try_get("handle")?,
         kind: parse_col::<DocKind>(row, "kind", "unknown document kind")?,
         date_label: row.try_get("date_label")?,
+    })
+}
+
+pub(super) fn document_row(r: &SqliteRow) -> Result<DocumentRow, StorageError> {
+    Ok(DocumentRow {
+        doc: doc_ref(r)?,
+        author: parse_col::<Author>(r, "author", "unknown author")?,
+        client: r.try_get("client")?,
+        lang: LangTag::new(&r.try_get::<String, _>("lang")?)
+            .map_err(|_| StorageError::Corrupt("bad lang tag"))?,
+        text: r.try_get("text")?,
+        text_hash: r.try_get("text_hash")?,
+        occurred_at: r.try_get("occurred_at")?,
+        created_at: r.try_get("created_at")?,
     })
 }
 
@@ -434,20 +451,7 @@ impl Storage for SqliteStorage {
         .bind(id)
         .fetch_optional(&self.reader)
         .await?;
-        row.map(|r| {
-            Ok(DocumentRow {
-                doc: doc_ref(&r)?,
-                author: parse_col::<Author>(&r, "author", "unknown author")?,
-                client: r.try_get("client")?,
-                lang: LangTag::new(&r.try_get::<String, _>("lang")?)
-                    .map_err(|_| StorageError::Corrupt("bad lang tag"))?,
-                text: r.try_get("text")?,
-                text_hash: r.try_get("text_hash")?,
-                occurred_at: r.try_get("occurred_at")?,
-                created_at: r.try_get("created_at")?,
-            })
-        })
-        .transpose()
+        row.as_ref().map(document_row).transpose()
     }
 
     async fn document_nodes(&self, id: Uuid) -> Result<Vec<NodeRef>, StorageError> {
@@ -644,6 +648,23 @@ impl Storage for SqliteStorage {
         library::nodes(&self.reader, f, sort, at, limit).await
     }
 
+    async fn suggest_nodes(
+        &self,
+        folded: &str,
+        limit: u32,
+    ) -> Result<Vec<SuggestRow>, StorageError> {
+        library::suggest(&self.reader, folded, limit).await
+    }
+
+    async fn list_dictionary(
+        &self,
+        folded: Option<&str>,
+        at: &PageAt,
+        limit: u32,
+    ) -> Result<ListRows<DictionaryRow>, StorageError> {
+        dictionary::list(&self.reader, folded, at, limit).await
+    }
+
     async fn list_documents(
         &self,
         f: &DocListFilter,
@@ -652,6 +673,28 @@ impl Storage for SqliteStorage {
         limit: u32,
     ) -> Result<ListRows<DocListRow>, StorageError> {
         library::documents(&self.reader, f, sort, at, limit).await
+    }
+
+    async fn timeline_periods(
+        &self,
+        year: Option<&str>,
+        nodes: &[Uuid],
+    ) -> Result<Vec<PeriodRow>, StorageError> {
+        timeline::periods(&self.reader, year, nodes).await
+    }
+
+    async fn timeline_memories(
+        &self,
+        period: &str,
+        nodes: &[Uuid],
+        at: &PageAt,
+        limit: u32,
+    ) -> Result<ListRows<TimelineRow>, StorageError> {
+        timeline::memories(&self.reader, period, nodes, at, limit).await
+    }
+
+    async fn timeline_choices(&self, node: Option<Uuid>) -> Result<Vec<NodeRef>, StorageError> {
+        timeline::choices(&self.reader, node).await
     }
 
     async fn node_history(
@@ -665,6 +708,10 @@ impl Storage for SqliteStorage {
 
     async fn document_original(&self, id: Uuid) -> Result<Option<OriginalText>, StorageError> {
         detail::document_original(&self.reader, id).await
+    }
+
+    async fn relation(&self, edge: Uuid) -> Result<Option<RelationRow>, StorageError> {
+        detail::relation(&self.reader, edge).await
     }
 
     async fn list_conversations(

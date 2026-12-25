@@ -68,6 +68,7 @@ export function PasswordForm({ managed }: { managed: boolean }) {
       </p>
       <div role="alert" className="form-error">
         {failure?.kind === "wrong" && "Current password is wrong."}
+        {failure?.kind === "invalid" && "New password is not valid."}
         {failure?.kind === "other" && failure.message}
       </div>
       <button type="submit" className="primary" disabled={mutation.isPending}>

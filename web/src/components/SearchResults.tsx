@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { authorLabel, handleKey, kindLabel, langName } from "../lib/format";
+import { handleKey, kindLabel, langName } from "../lib/format";
 import type { SearchDoc, SearchNode } from "../types/api";
 import { TypeBadge } from "./TypeBadge";
 
@@ -17,8 +17,8 @@ function Names({ label, items }: { label?: string; items: string[] }) {
   );
 }
 
-export function EntityList({ nodes }: { nodes: SearchNode[] }) {
-  if (nodes.length === 0) return <p className="muted">No entities match.</p>;
+export function EntityList({ nodes, filtered }: { nodes: SearchNode[]; filtered: boolean }) {
+  if (nodes.length === 0) return <p className="muted">{filtered ? "No pages of this type match." : "No matching pages."}</p>;
   return (
     <ol className="result-list">
       {nodes.map((n) => (
@@ -34,8 +34,8 @@ export function EntityList({ nodes }: { nodes: SearchNode[] }) {
   );
 }
 
-export function DocList({ docs }: { docs: SearchDoc[] }) {
-  if (docs.length === 0) return <p className="muted">No documents match.</p>;
+export function DocList({ docs, filtered }: { docs: SearchDoc[]; filtered: boolean }) {
+  if (docs.length === 0) return <p className="muted">{filtered ? "No documents match with these filters." : "No matching documents."}</p>;
   return (
     <ol className="result-list">
       {docs.map((d) => (
@@ -45,8 +45,8 @@ export function DocList({ docs }: { docs: SearchDoc[] }) {
           </Link>
           <p className="result-meta">
             <span>{langName(d.lang)}</span>
-            <span>{authorLabel(d.author)}</span>
-            <span>{d.client}</span>
+            <span>{d.author === "user" ? "Written by you" : "Written by an agent"}</span>
+            <span>Saved from {d.client}</span>
             <span>{d.handle}</span>
           </p>
           <p className="result-excerpt" lang={d.lang === "und" ? undefined : d.lang}>{d.excerpt}</p>

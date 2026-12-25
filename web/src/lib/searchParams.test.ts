@@ -50,6 +50,13 @@ describe("normalizeSearch", () => {
     });
     expect(normalizeSearch({ q: "x", from: "2026-02-30" })).toEqual({ q: "x" });
   });
+
+  it("keeps only years from 1900 to 2100", () => {
+    expect(normalizeSearch({ q: "x", from: "1899-12-31", to: "2101-01-01" })).toEqual({ q: "x" });
+    expect(normalizeSearch({ q: "x", from: "1900-01-01", to: "2100-12-31" })).toEqual({
+      q: "x", from: "1900-01-01", to: "2100-12-31",
+    });
+  });
 });
 
 describe("library keys", () => {

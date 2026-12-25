@@ -1,4 +1,4 @@
-import { keepPreviousData, queryOptions, skipToken } from "@tanstack/react-query";
+import { queryOptions, skipToken } from "@tanstack/react-query";
 import type { SearchFacets, SearchParams, SearchResponse } from "../types/api";
 import { apiFetch } from "./client";
 import { stringifySearch } from "../lib/searchParams";
@@ -12,7 +12,6 @@ export const searchQueryOptions = (params: SearchParams) =>
   queryOptions({
     queryKey: ["search", params] as const,
     queryFn: params.q ? () => searchMemory(params) : skipToken,
-    placeholderData: keepPreviousData,
   });
 
 export const facetsQueryOptions = () =>

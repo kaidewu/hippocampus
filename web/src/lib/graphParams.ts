@@ -9,5 +9,6 @@ export function normalizeGraph(raw: Record<string, unknown>): GraphParams {
     if (hide) out.hide = hide;
   }
   if (raw.self === "show") out.self = "show";
+  if (raw.unlinked === "hide") out.unlinked = "hide";
   return out;
 }

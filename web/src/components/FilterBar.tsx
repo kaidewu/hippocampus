@@ -3,16 +3,20 @@ import type { ReactNode } from "react";
 import { NODE_TYPES, typeLabel } from "../lib/nodeTypes";
 import { langName } from "../lib/format";
 import type { Author, NodeType, SearchFacets, SearchParams } from "../types/api";
+import { DateField } from "./DateField";
 
 interface FilterBarProps {
   params: SearchParams;
   facets: UseQueryResult<SearchFacets>;
-  onChange: (params: SearchParams) => void;
+  onChange: (params: SearchParams, replace?: boolean) => void;
+  onClear: () => void;
 }
 
-const FILTER_KEYS = ["type", "from", "to", "lang", "author", "client"] as const;
+const DOC_FILTER_KEYS = ["from", "to", "lang", "author", "client"] as const;
+const FILTER_KEYS = ["type", ...DOC_FILTER_KEYS] as const;
 
-export const hasFilters = (p: SearchParams): boolean => FILTER_KEYS.some((k) => p[k]);
+export const hasDocFilters = (p: SearchParams): boolean => DOC_FILTER_KEYS.some((k) => p[k]);
+export const hasFilters = (p: SearchParams): boolean => Boolean(p.type) || hasDocFilters(p);
 
 interface SelectProps {
   id: string;
@@ -39,11 +43,12 @@ function Select({ id, label, value, any, options, onPick, disabled }: SelectProp
   );
 }
 
-export function FilterBar({ params, facets, onChange }: FilterBarProps) {
-  const set = (patch: Partial<Record<(typeof FILTER_KEYS)[number], string>>) => {
+export function FilterBar({ params, facets, onChange, onClear }: FilterBarProps) {
+  const set = (patch: Partial<Record<(typeof FILTER_KEYS)[number], string>>, replace?: boolean) => {
     const next: Record<string, string | undefined> = { ...params, ...patch };
     for (const key of FILTER_KEYS) if (!next[key]) delete next[key];
-    onChange(next as unknown as SearchParams);
+    if (replace) onChange(next as unknown as SearchParams, true);
+    else onChange(next as unknown as SearchParams);
   };
 
   const data = facets.data;
@@ -70,26 +75,20 @@ export function FilterBar({ params, facets, onChange }: FilterBarProps) {
   return (
     <div className="filter-bar">
       <fieldset>
-        <legend>Entities</legend>
+        <legend>Pages</legend>
         <Select id="f-type" label="Type" value={params.type} any="Any type" options={typeOptions} onPick={(v) => set({ type: v })} />
       </fieldset>
       <fieldset>
         <legend>Documents</legend>
-        <div className="field">
-          <label htmlFor="f-from">From</label>
-          <input id="f-from" type="date" value={params.from ?? ""} max={params.to || undefined} onChange={(e) => set({ from: e.target.value })} />
-        </div>
-        <div className="field">
-          <label htmlFor="f-to">To</label>
-          <input id="f-to" type="date" value={params.to ?? ""} min={params.from || undefined} onChange={(e) => set({ to: e.target.value })} />
-        </div>
+        <DateField id="f-from" label="From" value={params.from ?? ""} max={params.to} onCommit={(v, replace) => set({ from: v }, replace)} />
+        <DateField id="f-to" label="To" value={params.to ?? ""} min={params.from} onCommit={(v, replace) => set({ to: v }, replace)} />
         <Select id="f-lang" label="Language" value={params.lang} any={facetAny(noLangs, "language")} options={langOptions} disabled={facetDisabled(noLangs)} onPick={(v) => set({ lang: v })} />
         <Select id="f-author" label="Written by" value={params.author} any="Anyone" options={[{ value: "user", label: "You" }, { value: "agent", label: "An agent" }] satisfies { value: Author; label: string }[]} onPick={(v) => set({ author: v })} />
         <Select id="f-client" label="Client" value={params.client} any={facetAny(noClients, "client")} options={clientOptions} disabled={facetDisabled(noClients)} onPick={(v) => set({ client: v })} />
       </fieldset>
       {facetNote}
       {hasFilters(params) && (
-        <button type="button" className="ghost" onClick={() => set({ type: "", from: "", to: "", lang: "", author: "", client: "" })}>
+        <button type="button" className="ghost" onClick={onClear}>
           Clear filters
         </button>
       )}

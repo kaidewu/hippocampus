@@ -30,6 +30,20 @@ describe("Transcript", () => {
     expect(document.body.textContent).not.toContain("Invented Person");
   });
 
+  it.each([
+    ["user", false, "You", "turn turn-user"],
+    ["user", true, "Prompt · subagent", "turn"],
+    ["assistant", false, "Assistant", "turn"],
+    ["assistant", true, "Assistant · subagent", "turn"],
+    ["system", false, "System", "turn turn-aside"],
+    ["tool", false, "Tool", "turn turn-aside"],
+  ] as const)("%s (subagent %s) reads %s", (role, subagent, heading, classes) => {
+    const turn = { role, at: null, subagent, blocks: [{ type: "text" as const, text: "invented" }] };
+    render(<Transcript transcript={{ preamble: "", turns: [turn] }} />);
+    expect(screen.getByRole("heading", { level: 2 }).textContent).toBe(heading);
+    expect(screen.getByRole("article").className).toBe(classes);
+  });
+
   it("clips tool summaries to one line and expands the full text", () => {
     const { container } = render(<Transcript transcript={full} />);
     const call = container.querySelector("details.tool-line") as HTMLDetailsElement;

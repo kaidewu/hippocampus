@@ -14,6 +14,11 @@ describe("normalizeGraph", () => {
     expect(normalizeGraph({ self: true, hide: 3 })).toEqual({});
   });
 
+  it("keeps unlinked only as hide, after self", () => {
+    expect(normalizeGraph({ unlinked: "show" })).toEqual({});
+    expect(stringifySearch({ ...normalizeGraph({ unlinked: "hide", self: "show" }) })).toBe("?self=show&unlinked=hide");
+  });
+
   it("drops unknown keys", () => {
     expect(normalizeGraph({ q: "x", after: "c", self: "show" })).toEqual({ self: "show" });
   });

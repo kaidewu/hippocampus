@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 
 interface Props {
   kind: "forgotten" | "missing" | "ambiguous";
-  noun: "entity" | "document";
+  noun: "entity" | "document" | "conversation";
   handle?: string;
   back: ReactNode;
 }
@@ -24,7 +24,7 @@ export function Tombstone({ kind, noun, handle, back }: Props) {
       <div className="empty-state">
         <p>This short handle now matches more than one {noun}.</p>
         <p>
-          <Link to="/search" search={{ q: "" }}>Search</Link> or {back}
+          <Link to="/">Search</Link> or {back}
         </p>
       </div>
     );

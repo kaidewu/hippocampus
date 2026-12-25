@@ -4,9 +4,9 @@ use std::time::Instant;
 use uuid::Uuid;
 
 use super::memory::ServiceError;
-use super::read::first_line;
-use crate::domain::HandleKind;
+use super::read::{first_line, invalid};
 use crate::domain::turns;
+use crate::domain::{ErrorCode, HandleKind, Issue};
 use crate::schemas::library::{
     ConversationDetail, ConversationItem, LibraryDoc, LibraryNode, ListPage, conversation_cursor,
     doc_cursor, node_cursor,
@@ -19,14 +19,14 @@ use crate::storage::{
 const LIST_PAGE: u32 = 50;
 const SUMMARY_CLIP: usize = 160;
 
-struct Window<R> {
-    rows: Vec<R>,
+pub(super) struct Window<R> {
+    pub(super) rows: Vec<R>,
     total: u64,
     prev: bool,
     next: bool,
 }
 
-async fn window<R, Fut>(
+pub(super) async fn window<R, Fut>(
     at: &PageAt,
     fetch: impl Fn(PageAt, u32) -> Fut,
 ) -> Result<Window<R>, StorageError>
@@ -82,7 +82,11 @@ fn clip(s: &str) -> String {
     format!("{cut}…")
 }
 
-fn page<R, T>(w: Window<R>, items: Vec<T>, cursor: impl Fn(&R) -> String) -> ListPage<T> {
+pub(super) fn page<R, T>(
+    w: Window<R>,
+    items: Vec<T>,
+    cursor: impl Fn(&R) -> String,
+) -> ListPage<T> {
     ListPage {
         next: w.next.then(|| w.rows.last().map(&cursor)).flatten(),
         prev: w.prev.then(|| w.rows.first().map(&cursor)).flatten(),
@@ -209,6 +213,12 @@ impl LibraryService {
     pub async fn conversation(&self, id: Uuid) -> Result<Option<ConversationDetail>, ServiceError> {
         let started = Instant::now();
         let found: Option<(ConversationRow, String)> = self.storage.conversation(id).await?;
+        if found.is_none() && !self.storage.tombstoned(&[id]).await?.is_empty() {
+            return Err(invalid(
+                "id",
+                Issue::new(ErrorCode::Forgotten, "the conversation was forgotten"),
+            ));
+        }
         let detail = found.map(|(row, text)| ConversationDetail {
             item: row.into(),
             transcript: turns::parse(&text),

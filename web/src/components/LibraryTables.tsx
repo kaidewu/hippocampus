@@ -11,6 +11,8 @@ import { TypeBadge } from "./TypeBadge";
 interface PagedRegionProps<T> {
   query: UseQueryResult<ListPage<T>>;
   label: string;
+  /** What loading and failure call the list, when it differs from its rows. */
+  name?: string;
   count: (total: number) => string;
   pager: Omit<React.ComponentProps<typeof Pager>, "next" | "prev">;
   hasCursor: boolean;
@@ -21,15 +23,8 @@ interface PagedRegionProps<T> {
   children: (items: T[]) => ReactNode;
 }
 
-export function PagedRegion<T>({ query, label, count, pager, hasCursor, filtered, empty, onFirstPage, onClear, children }: PagedRegionProps<T>) {
-  if (query.error instanceof ApiError && query.error.status === 400) {
-    return (
-      <div className="error-state" role="alert">
-        <p>This page link is no longer valid.</p>
-        <button type="button" onClick={onFirstPage}>Back to the first page</button>
-      </div>
-    );
-  }
+export function PagedRegion<T>({ query, label, name = label, count, pager, hasCursor, filtered, empty, onFirstPage, onClear, children }: PagedRegionProps<T>) {
+  const staleLink = query.error instanceof ApiError && query.error.status === 400;
   const reset = (text: string, handler: (() => void) | undefined) =>
     handler && <button type="button" onClick={handler}>{text}</button>;
   const emptyState = hasCursor
@@ -38,16 +33,23 @@ export function PagedRegion<T>({ query, label, count, pager, hasCursor, filtered
       ? { message: empty.filtered, action: reset("Clear filters", onClear) }
       : { message: empty.plain };
   return (
-    <div className="results" aria-busy={query.isPlaceholderData}>
-      {query.data && !query.isError && query.data.items.length > 0 && <p role="status" className="muted">{count(query.data.total)}</p>}
-      <DataRegion query={query} label={label} isEmpty={(d) => d.items.length === 0} empty={emptyState}>
-        {(d) => (
-          <>
-            {children(d.items)}
-            <Pager {...pager} next={d.next} prev={d.prev} />
-          </>
-        )}
-      </DataRegion>
+    <div className="results">
+      <p role="status" className="muted">{query.data && !query.isError ? count(query.data.total) : ""}</p>
+      {staleLink ? (
+        <div className="error-state" role="alert">
+          <p>This page link is no longer valid.</p>
+          <button type="button" onClick={onFirstPage}>Back to the first page</button>
+        </div>
+      ) : (
+        <DataRegion query={query} label={name} isEmpty={(d) => d.items.length === 0} empty={emptyState}>
+          {(d) => (
+            <>
+              {children(d.items)}
+              <Pager {...pager} next={d.next} prev={d.prev} />
+            </>
+          )}
+        </DataRegion>
+      )}
     </div>
   );
 }

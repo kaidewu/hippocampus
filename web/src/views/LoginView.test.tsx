@@ -4,6 +4,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError, UnauthorizedError } from "../api/client";
+import { trailEpoch } from "../lib/trail";
 import { createApp } from "../router";
 
 const api = vi.hoisted(() => ({ getSession: vi.fn(), login: vi.fn(), logout: vi.fn() }));
@@ -39,6 +40,14 @@ describe("LoginView", () => {
     expect(api.login).toHaveBeenCalledWith({ password: "invented-pass" });
   });
 
+  it("login without next lands on home", async () => {
+    api.login.mockResolvedValue({ expires_in_secs: 1 });
+    api.getSession.mockRejectedValueOnce(new UnauthorizedError(null)).mockResolvedValue({ expires_in_secs: 1 });
+    const app = mount("/login");
+    await submit();
+    await waitFor(() => expect(app.router.state.location.pathname).toBe("/"));
+  });
+
   it("401 shows Wrong password in an alert linked by aria-describedby", async () => {
     api.login.mockRejectedValue(new UnauthorizedError(null));
     mount("/login");
@@ -68,9 +77,36 @@ describe("LoginView", () => {
     await waitFor(() => expect(app.router.state.location.pathname).toBe("/graph"));
   });
 
-  it("next=//evil falls back to /search", async () => {
+  it("a successful login rotates the trail epoch", async () => {
+    api.login.mockResolvedValue({ expires_in_secs: 1 });
+    api.getSession.mockRejectedValueOnce(new UnauthorizedError(null)).mockResolvedValue({ expires_in_secs: 1 });
+    const before = trailEpoch();
+    const app = mount("/login");
+    await submit();
+    await waitFor(() => expect(app.router.state.location.pathname).toBe("/"));
+    expect(trailEpoch()).not.toBe(before);
+  });
+
+  it("a failed login keeps the trail epoch", async () => {
+    api.login.mockRejectedValue(new UnauthorizedError(null));
+    const before = trailEpoch();
+    mount("/login");
+    await submit();
+    await screen.findByText("Wrong password.");
+    expect(trailEpoch()).toBe(before);
+  });
+
+  it("the signed-in redirect keeps the trail epoch", async () => {
+    api.getSession.mockResolvedValue({ expires_in_secs: 1 });
+    const before = trailEpoch();
+    const app = mount("/login?next=%2Fgraph");
+    await waitFor(() => expect(app.router.state.location.pathname).toBe("/graph"));
+    expect(trailEpoch()).toBe(before);
+  });
+
+  it("next=//evil falls back to /", async () => {
     api.getSession.mockResolvedValue({ expires_in_secs: 1 });
     const app = mount("/login?next=%2F%2Fevil.test");
-    await waitFor(() => expect(app.router.state.location.pathname).toBe("/search"));
+    await waitFor(() => expect(app.router.state.location.pathname).toBe("/"));
   });
 });

@@ -11,7 +11,7 @@ use crate::domain::ErrorCode;
 use crate::schemas::{DocListParams, HistoryParams};
 use crate::services::ServiceError;
 
-fn detail_failure(error: ServiceError) -> Response {
+pub(super) fn detail_failure(error: ServiceError) -> Response {
     match error {
         ServiceError::Invalid(issues) => match issues.first().map(|i| i.code) {
             Some(ErrorCode::UnknownHandle) => {

@@ -14,7 +14,7 @@ use hippocampus::recall::filter::SearchFilter;
 use hippocampus::recall::{EmbeddingEngine, ModelManager};
 use hippocampus::schemas::{
     ActivityParams, CAPTURE_V, CaptureSpool, ForgetConversationRequest, ForgetConversationResponse,
-    ForgetRequest, ForgetResponse, ReadInput, RecallInput, RememberInput,
+    ForgetRequest, ForgetResponse, ReadInput, RecallInput, RelationSource, RememberInput,
 };
 use hippocampus::services::migrate::{plan, read_agent_k};
 use hippocampus::services::{
@@ -639,11 +639,12 @@ async fn graph_logs_counts_only() {
             {"type": "Person", "name": format!("Alder {c}")},
             {"type": "Person", "name": "Bea"}
         ],
-        "links": [{"from": format!("Alder {c}"), "type": "related_to", "to": "Bea"}]
+        "links": [{"from": format!("Alder {c}"), "type": "friend_of", "to": "Bea"}]
     }))
     .unwrap();
     let out = memory.remember(input, "invented-cli").await.unwrap();
     let handles: Vec<String> = out.nodes.iter().map(|n| n.handle.clone()).collect();
+    buf.0.lock().unwrap().clear();
 
     let graph = LibraryService::new(storage).graph().await.unwrap();
     assert_eq!(graph.nodes.len(), 2);
@@ -654,7 +655,7 @@ async fn graph_logs_counts_only() {
         "{logs}"
     );
     assert!(logs.contains("rows=2"), "{logs}");
-    let mut leaks = vec!["zqcanary", "Alder", "alder", "Bea", "harbor"];
+    let mut leaks = vec!["zqcanary", "Alder", "alder", "Bea", "harbor", "friend_of"];
     leaks.extend(handles.iter().map(String::as_str));
     for leaked in leaks {
         assert!(!logs.contains(leaked), "{leaked} leaked: {logs}");
@@ -729,6 +730,67 @@ async fn detail_logs_counts_only() {
         node.as_str(),
         doc.as_str(),
     ];
+    for leaked in leaks {
+        assert!(!logs.contains(leaked), "{leaked} leaked: {logs}");
+    }
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn relation_logs_counts_only() {
+    let buf = Buf::default();
+    let writer = buf.clone();
+    let subscriber = tracing_subscriber::fmt()
+        .with_writer(move || writer.clone())
+        .with_ansi(false)
+        .finish()
+        .with(log_filter(Level::TRACE));
+    let _guard = tracing::subscriber::set_default(subscriber);
+
+    let c = canary();
+    let dir = TempDir::new().unwrap();
+    let storage: Arc<dyn Storage> =
+        Arc::new(SqliteStorage::open(&dir.path().join("h.db")).await.unwrap());
+    let memory = MemoryService::open(storage.clone(), Arc::new(SemanticService::off()))
+        .await
+        .unwrap();
+    let input: RememberInput = serde_json::from_value(json!({
+        "text": format!("Invented harbor note, {c} was there."),
+        "entities": [
+            {"type": "Person", "name": format!("Alder {c}")},
+            {"type": "Person", "name": "Bea"}
+        ],
+        "links": [{"from": format!("Alder {c}"), "type": "friend_of", "to": "Bea",
+                   "note": format!("Note {c}")}]
+    }))
+    .unwrap();
+    let out = memory.remember(input, "invented-cli").await.unwrap();
+    let mut handles: Vec<String> = out.nodes.iter().map(|n| n.handle.clone()).collect();
+    let keys: Vec<&str> = out.nodes.iter().map(|n| &n.handle[2..]).collect();
+    buf.0.lock().unwrap().clear();
+
+    let found = LibraryService::new(storage)
+        .relation(keys[0], "friend_of", keys[1])
+        .await
+        .unwrap();
+    assert!(matches!(found.source, RelationSource::Recorded(_)));
+
+    let logs = String::from_utf8(buf.0.lock().unwrap().clone()).unwrap();
+    assert!(
+        logs.contains("list=\"relation\"") || logs.contains("list=relation "),
+        "{logs}"
+    );
+    assert!(logs.contains("rows=1"), "{logs}");
+    handles.push(out.document.unwrap().handle);
+    let mut leaks = vec![
+        "zqcanary",
+        "Alder",
+        "alder",
+        "Bea",
+        "harbor",
+        "friend_of",
+        "Note",
+    ];
+    leaks.extend(handles.iter().map(|h| &h[2..]));
     for leaked in leaks {
         assert!(!logs.contains(leaked), "{leaked} leaked: {logs}");
     }
@@ -944,4 +1006,222 @@ async fn loser_logs_carry_no_content() {
     assert!(!logs.contains("zqcanary"), "{logs}");
     assert!(!logs.contains("Invented"), "{logs}");
     assert!(!logs.contains("dev-a"), "{logs}");
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn suggest_logs_counts_never_the_query() {
+    let buf = Buf::default();
+    let writer = buf.clone();
+    let subscriber = tracing_subscriber::fmt()
+        .with_writer(move || writer.clone())
+        .with_ansi(false)
+        .with_max_level(Level::TRACE)
+        .finish()
+        .with(log_filter(Level::TRACE));
+    let _guard = tracing::subscriber::set_default(subscriber);
+
+    let c = canary();
+    let dir = TempDir::new().unwrap();
+    let storage: Arc<dyn Storage> =
+        Arc::new(SqliteStorage::open(&dir.path().join("h.db")).await.unwrap());
+    let memory = MemoryService::open(storage.clone(), Arc::new(SemanticService::off()))
+        .await
+        .unwrap();
+    let input: RememberInput = serde_json::from_value(json!({
+        "text": "An invented note.",
+        "entities": [{"type": "Person", "name": format!("Bea {c}"), "aliases": [format!("alias {c}")]}]
+    }))
+    .unwrap();
+    memory.remember(input, "invented-cli").await.unwrap();
+    let found = LibraryService::new(storage).suggest(&c).await.unwrap();
+    assert_eq!(found.pages.len(), 1);
+
+    let cloud_dir = TempDir::new().unwrap();
+    let cloud = common::spawn_cloud(cloud_dir.path()).await;
+    let rejected = common::web::get(cloud.addr, &format!("/api/suggest?q={c}"), None).await;
+    assert_eq!(rejected.status, 401);
+
+    let logs = String::from_utf8(buf.0.lock().unwrap().clone()).unwrap();
+    assert!(logs.contains("suggest"), "{logs}");
+    assert!(logs.contains("rows=1"), "{logs}");
+    assert!(logs.contains("request rejected"), "{logs}");
+    assert!(!logs.contains("zqcanary"), "{logs}");
+    assert!(!logs.contains("Bea"), "{logs}");
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn web_search_paths_never_log_the_query() {
+    let buf = Buf::default();
+    let writer = buf.clone();
+    let subscriber = tracing_subscriber::fmt()
+        .with_writer(move || writer.clone())
+        .with_ansi(false)
+        .with_max_level(Level::TRACE)
+        .finish()
+        .with(log_filter(Level::TRACE));
+    let _guard = tracing::subscriber::set_default(subscriber);
+
+    let c = canary();
+    let dir = TempDir::new().unwrap();
+    let cloud = common::spawn_cloud(dir.path()).await;
+    let cookie = common::web::login(&cloud).await;
+    let cases = [
+        (format!("q={c}"), Some(cookie.as_str()), 200),
+        (format!("q={c}&type={c}"), Some(cookie.as_str()), 400),
+        (format!("q={c}&{c}=1"), Some(cookie.as_str()), 400),
+        (format!("q={c}"), None, 401),
+    ];
+    for (qs, session, status) in cases {
+        let path = format!("/api/search?{qs}");
+        let reply = common::web::get(cloud.addr, &path, session).await;
+        assert_eq!(reply.status, status, "{qs}");
+    }
+    let page = common::web::get(cloud.addr, &format!("/search?q={c}"), None).await;
+    // Without a built web UI the route answers 503 before the session check.
+    if page.status != 503 {
+        assert_eq!(page.status, 303);
+        assert!(page.header("location").is_some_and(|l| l.contains(&c)));
+    }
+
+    let logs = String::from_utf8(buf.0.lock().unwrap().clone()).unwrap();
+    assert!(logs.contains("filters=0"), "{logs}");
+    assert!(logs.contains("request rejected"), "{logs}");
+    assert!(!logs.contains("zqcanary"), "{logs}");
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn persona_read_logs_nothing() {
+    let buf = Buf::default();
+    let writer = buf.clone();
+    let subscriber = tracing_subscriber::fmt()
+        .with_writer(move || writer.clone())
+        .with_ansi(false)
+        .with_max_level(Level::TRACE)
+        .finish()
+        .with(log_filter(Level::TRACE));
+    let _guard = tracing::subscriber::set_default(subscriber);
+
+    let c = canary();
+    let dir = TempDir::new().unwrap();
+    let storage: Arc<dyn Storage> =
+        Arc::new(SqliteStorage::open(&dir.path().join("h.db")).await.unwrap());
+    let mut tx = storage.begin_write().await.unwrap();
+    tx.put_persona(&hippocampus::storage::PersonaRow {
+        section: hippocampus::domain::PersonaSection::Identity,
+        content: format!("Invented {c}"),
+        updated_by: format!("client-{c}"),
+        rev: hippocampus::domain::Hlc { ms: 1, counter: 0 },
+    })
+    .await
+    .unwrap();
+    tx.commit().await.unwrap();
+    buf.0.lock().unwrap().clear();
+
+    let found = LibraryService::new(storage).persona().await.unwrap();
+    assert!(found.sections[1].content.is_some());
+
+    let logs = String::from_utf8(buf.0.lock().unwrap().clone()).unwrap();
+    assert!(logs.is_empty(), "{logs}");
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn dictionary_logs_counts_never_the_query() {
+    let buf = Buf::default();
+    let writer = buf.clone();
+    let subscriber = tracing_subscriber::fmt()
+        .with_writer(move || writer.clone())
+        .with_ansi(false)
+        .with_max_level(Level::TRACE)
+        .finish()
+        .with(log_filter(Level::TRACE));
+    let _guard = tracing::subscriber::set_default(subscriber);
+
+    let c = canary();
+    let dir = TempDir::new().unwrap();
+    let storage: Arc<dyn Storage> =
+        Arc::new(SqliteStorage::open(&dir.path().join("h.db")).await.unwrap());
+    let memory = MemoryService::open(storage.clone(), Arc::new(SemanticService::off()))
+        .await
+        .unwrap();
+    let input: RememberInput = serde_json::from_value(json!({
+        "text": "An invented note.",
+        "entities": [{"type": "Term", "name": format!("Bea {c}"), "aliases": [format!("alias {c}")]}]
+    }))
+    .unwrap();
+    memory.remember(input, "invented-cli").await.unwrap();
+    buf.0.lock().unwrap().clear();
+
+    let key = PageKey {
+        ms: 0,
+        id: Uuid::nil(),
+        text: Some("aardvark".into()),
+    };
+    let found = LibraryService::new(storage)
+        .dictionary(Some(&c), PageAt::After(key))
+        .await
+        .unwrap();
+    assert_eq!(found.items.len(), 1);
+
+    let logs = String::from_utf8(buf.0.lock().unwrap().clone()).unwrap();
+    assert!(
+        logs.contains("list=\"dictionary\"") || logs.contains("list=dictionary "),
+        "{logs}"
+    );
+    assert!(logs.contains("rows=1"), "{logs}");
+    for leaked in ["zqcanary", "Bea", "alias ", "aardvark"] {
+        assert!(!logs.contains(leaked), "{leaked} leaked: {logs}");
+    }
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn timeline_logs_counts_only() {
+    let buf = Buf::default();
+    let writer = buf.clone();
+    let subscriber = tracing_subscriber::fmt()
+        .with_writer(move || writer.clone())
+        .with_ansi(false)
+        .with_max_level(Level::TRACE)
+        .finish()
+        .with(log_filter(Level::TRACE));
+    let _guard = tracing::subscriber::set_default(subscriber);
+
+    let c = canary();
+    let dir = TempDir::new().unwrap();
+    let storage: Arc<dyn Storage> =
+        Arc::new(SqliteStorage::open(&dir.path().join("h.db")).await.unwrap());
+    let memory = MemoryService::open(storage.clone(), Arc::new(SemanticService::off()))
+        .await
+        .unwrap();
+    let input: RememberInput = serde_json::from_value(json!({
+        "text": format!("Invented note {c}."), "occurred_at": "1987-06-05",
+        "entities": [{"type": "Person", "name": format!("Bea {c}")}]
+    }))
+    .unwrap();
+    let out = memory.remember(input, "invented-cli").await.unwrap();
+    let node = out.nodes[0].handle.clone();
+    buf.0.lock().unwrap().clear();
+
+    let library = LibraryService::new(storage);
+    let scope = std::slice::from_ref(&node);
+    library.timeline_periods(Some("1987"), scope).await.unwrap();
+    let key = PageKey {
+        ms: i64::MAX,
+        id: Uuid::nil(),
+        text: Some("1987-06-09".into()),
+    };
+    let found = library
+        .timeline_memories("1987-06", scope, PageAt::After(key))
+        .await
+        .unwrap();
+    assert_eq!(found.items.len(), 1);
+    library.timeline_choices(Some(node.clone())).await.unwrap();
+
+    let logs = String::from_utf8(buf.0.lock().unwrap().clone()).unwrap();
+    for list in ["timeline_periods", "timeline_memories", "timeline_choices"] {
+        assert!(logs.contains(list), "{list}: {logs}");
+    }
+    let node_key = node.split_once(':').unwrap().1;
+    for leaked in ["zqcanary", "Bea", node_key, "1987"] {
+        assert!(!logs.contains(leaked), "{leaked} leaked: {logs}");
+    }
 }

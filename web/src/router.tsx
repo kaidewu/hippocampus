@@ -10,6 +10,7 @@ import { getSession } from "./api/session";
 import { UnauthorizedError } from "./api/client";
 import { AppShell } from "./components/AppShell";
 import { createQueryClient } from "./queryClient";
+import { isConcealed } from "./lib/privacy";
 import { LoginView } from "./views/LoginView";
 import { NotFoundView } from "./views/NotFoundView";
 import { SearchView } from "./views/SearchView";
@@ -21,11 +22,17 @@ import { SettingsView } from "./views/SettingsView";
 import { LibraryView } from "./views/LibraryView";
 import { ConversationsView } from "./views/ConversationsView";
 import { ConversationView } from "./views/ConversationView";
+import { PersonaView } from "./views/PersonaView";
+import { DictionaryView } from "./views/DictionaryView";
+import { TimelineView } from "./views/TimelineView";
+import { normalizeTimeline } from "./lib/timelineParams";
+import { normalizeDictionary } from "./lib/dictionaryParams";
 import { normalizeLibrary, normalizeCursor } from "./lib/libraryParams";
 import { normalizeActivity } from "./lib/activityParams";
 import { normalizeGraph } from "./lib/graphParams";
 import { normalizeDocSearch } from "./lib/detailParams";
 import { normalizeSearch, parseSearch, stringifySearch } from "./lib/searchParams";
+import type { TrailState } from "./lib/trail";
 
 interface RouterContext {
   queryClient: QueryClient;
@@ -65,15 +72,15 @@ const appRoute = createRoute({
 const indexRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/",
-  beforeLoad: () => {
-    throw redirect({ to: "/search", search: { q: "" } });
-  },
 });
 
 const searchRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/search",
   validateSearch: normalizeSearch,
+  beforeLoad: ({ search }) => {
+    if (!search.q) throw redirect({ to: "/", replace: true });
+  },
   component: SearchView,
 });
 
@@ -110,6 +117,26 @@ const conversationRoute = createRoute({
   component: ConversationView,
 });
 
+const personaRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/persona",
+  component: PersonaView,
+});
+
+const dictionaryRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/dictionary",
+  validateSearch: normalizeDictionary,
+  component: DictionaryView,
+});
+
+const timelineRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/timeline",
+  validateSearch: normalizeTimeline,
+  component: TimelineView,
+});
+
 const graphRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/graph",
@@ -132,7 +159,7 @@ const settingsRoute = createRoute({
 
 const routeTree = rootRoute.addChildren([
   loginRoute,
-  appRoute.addChildren([indexRoute, searchRoute, libraryRoute, conversationsRoute, conversationRoute, graphRoute, nodeRoute, docRoute, activityRoute, settingsRoute]),
+  appRoute.addChildren([indexRoute, searchRoute, libraryRoute, conversationsRoute, conversationRoute, personaRoute, dictionaryRoute, timelineRoute, graphRoute, nodeRoute, docRoute, activityRoute, settingsRoute]),
 ]);
 
 export function createAppRouter(queryClient: QueryClient, history?: Parameters<typeof createRouter>[0]["history"]) {
@@ -149,10 +176,14 @@ declare module "@tanstack/react-router" {
   interface Register {
     router: AppRouter;
   }
+  interface HistoryState {
+    trail?: TrailState;
+  }
 }
 
 export function createApp(history?: Parameters<typeof createRouter>[0]["history"]) {
   const queryClient: QueryClient = createQueryClient(() => {
+    if (isConcealed()) return; // restoring finds the expiry itself, without losing the place now
     void router.navigate({ to: "/login", search: { next: router.state.location.href } });
   });
   const router = createAppRouter(queryClient, history);

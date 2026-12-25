@@ -1,5 +1,6 @@
 import { NODE_TYPES, typeLabel } from "../lib/nodeTypes";
 import { kindLabel } from "../lib/format";
+import { DateField } from "./DateField";
 import type { LibraryParams } from "../types/api";
 
 const KINDS = ["reflection", "journal", "analysis"] as const;
@@ -15,7 +16,7 @@ interface SelectProps {
   onPick: (value: string) => void;
 }
 
-function Select({ id, label, value, options, onPick }: SelectProps) {
+export function Select({ id, label, value, options, onPick }: SelectProps) {
   return (
     <div className="field">
       <label htmlFor={id}>{label}</label>
@@ -28,7 +29,13 @@ function Select({ id, label, value, options, onPick }: SelectProps) {
   );
 }
 
-export function LibraryFilters({ params, onChange }: { params: LibraryParams; onChange: (next: LibraryParams) => void }) {
+interface LibraryFiltersProps {
+  params: LibraryParams;
+  onChange: (next: LibraryParams) => void;
+  onClear: () => void;
+}
+
+export function LibraryFilters({ params, onChange, onClear }: LibraryFiltersProps) {
   const set = (patch: Record<string, string>) => {
     const next: Record<string, string | undefined> = { ...params, ...patch };
     delete next.after;
@@ -46,14 +53,8 @@ export function LibraryFilters({ params, onChange }: { params: LibraryParams; on
             options={[["", "All kinds"], ...KINDS.map((k): [string, string] => [k, kindLabel(k)])]} />
           <Select id="l-author" label="Written by" value={params.author} onPick={(v) => set({ author: v })}
             options={[["", "Anyone"], ["user", "You"], ["agent", "An agent"]]} />
-          <div className="field">
-            <label htmlFor="l-from">From</label>
-            <input id="l-from" type="date" value={params.from ?? ""} max={params.to || undefined} onChange={(e) => set({ from: e.target.value })} />
-          </div>
-          <div className="field">
-            <label htmlFor="l-to">To</label>
-            <input id="l-to" type="date" value={params.to ?? ""} min={params.from || undefined} onChange={(e) => set({ to: e.target.value })} />
-          </div>
+          <DateField id="l-from" label="From" value={params.from ?? ""} max={params.to} onCommit={(v) => set({ from: v })} />
+          <DateField id="l-to" label="To" value={params.to ?? ""} min={params.from} onCommit={(v) => set({ to: v })} />
           <Select id="l-sort" label="Sort" value={params.sort} onPick={(v) => set({ sort: v })}
             options={[["", "Newest first"], ["oldest", "Oldest first"]]} />
         </>
@@ -66,7 +67,7 @@ export function LibraryFilters({ params, onChange }: { params: LibraryParams; on
         </>
       )}
       {hasLibraryFilters(params) && (
-        <button type="button" className="ghost" onClick={() => onChange(documents ? { view: "documents" } : {})}>
+        <button type="button" className="ghost" onClick={onClear}>
           Clear filters
         </button>
       )}

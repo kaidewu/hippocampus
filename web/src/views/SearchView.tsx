@@ -1,23 +1,40 @@
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
+import { useRef } from "react";
 import { facetsQueryOptions, searchQueryOptions } from "../api/search";
+import { AgentLens } from "../components/AgentLens";
 import { DataRegion } from "../components/DataRegion";
-import { FilterBar, hasFilters } from "../components/FilterBar";
+import { FilterBar, hasDocFilters, hasFilters } from "../components/FilterBar";
 import { DocList, EntityList } from "../components/SearchResults";
-import { SearchForm } from "../components/SearchForm";
 import type { SearchParams, SearchResponse } from "../types/api";
 
+// Mirrors WEB_MAX_NODES and WEB_MAX_DOCS on the server.
+const LIST_CAP = 50;
+
 const SEMANTIC_NOTE = {
-  pending: "Meaning search is still indexing; showing keyword matches.",
-  off: "Meaning search is off; showing keyword matches.",
+  pending: "Meaning search is still indexing, so only words and connections were used.",
+  off: "Meaning search is not available, so only words and connections were used.",
   on: "",
 } as const;
 
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+function limitNote({ nodes, docs, beyond_caps }: SearchResponse): string {
+  const narrow = "Use more specific words or a filter.";
+  if (beyond_caps > 0) {
+    return `At least ${plural(beyond_caps, "more match is", "more matches are")} not listed. ${narrow}`;
+  }
+  if (nodes.length < LIST_CAP && docs.length < LIST_CAP) return "";
+  return `There may be more matches than the ${LIST_CAP} listed. ${narrow}`;
+}
 
 function statusText(data: SearchResponse): string {
-  const counts = `${plural(data.nodes.length, "entity", "entities")} and ${plural(data.docs.length, "document", "documents")}`;
-  return [counts, SEMANTIC_NOTE[data.semantic]].filter(Boolean).join(". ");
+  const { nodes, docs, semantic } = data;
+  const counts =
+    nodes.length + docs.length === 0
+      ? "No matches."
+      : `${plural(nodes.length, "page")} and ${plural(docs.length, "source document")}.`;
+  return [counts, limitNote(data), SEMANTIC_NOTE[semantic]].filter(Boolean).join(" ");
 }
 
 export function SearchView() {
@@ -25,22 +42,22 @@ export function SearchView() {
   const navigate = useNavigate();
   const search = useQuery(searchQueryOptions(params));
   const facets = useQuery(facetsQueryOptions());
+  const heading = useRef<HTMLHeadingElement>(null);
 
-  const go = (next: SearchParams, replace: boolean) => void navigate({ to: "/search", search: next, replace });
-  const clear = () => go({ q: params.q }, true);
+  const go = (next: SearchParams, replace?: boolean) => void navigate({ to: "/search", search: next, replace });
+  const clear = () => {
+    go({ q: params.q });
+    heading.current?.focus();
+  };
 
   return (
     <main className="container page search-page">
-      <h1>Search</h1>
-      <SearchForm key={params.q} query={params.q} onSubmit={(q) => go({ ...params, q }, false)} />
-      <FilterBar params={params} facets={facets} onChange={(next) => go(next, true)} />
-      {!params.q ? (
-        <p className="muted">Search people, places, moments and your own words, in English or Spanish.</p>
-      ) : (
-        <div className="results" aria-busy={search.isPlaceholderData}>
-          {search.data && !search.isError && search.data.nodes.length + search.data.docs.length > 0 && (
-            <p role="status" className="muted">{statusText(search.data)}</p>
-          )}
+      <h1 ref={heading} tabIndex={-1}>Search</h1>
+      <FilterBar params={params} facets={facets} onChange={go} onClear={clear} />
+      {params.q && (
+        <div className="results">
+          <p role="status" className="muted">{search.isSuccess && statusText(search.data)}</p>
+          {search.isSuccess && <AgentLens params={params} />}
           <DataRegion
             query={search}
             label="results"
@@ -53,21 +70,16 @@ export function SearchView() {
             }}
           >
             {(d) => (
-              <>
-                <div className="result-sections">
-                  <section>
-                    <h2>Entities <span className="count">{d.nodes.length}</span></h2>
-                    <EntityList nodes={d.nodes} />
-                  </section>
-                  <section>
-                    <h2>Documents <span className="count">{d.docs.length}</span></h2>
-                    <DocList docs={d.docs} />
-                  </section>
-                </div>
-                {d.beyond_caps > 0 && (
-                  <p className="muted">{d.beyond_caps} more matches not shown. Add a filter to narrow them.</p>
-                )}
-              </>
+              <div className="result-sections">
+                <section>
+                  <h2>Pages <span className="count">{d.nodes.length}</span></h2>
+                  <EntityList nodes={d.nodes} filtered={Boolean(params.type)} />
+                </section>
+                <section>
+                  <h2>Source documents <span className="count">{d.docs.length}</span></h2>
+                  <DocList docs={d.docs} filtered={hasDocFilters(params)} />
+                </section>
+              </div>
             )}
           </DataRegion>
         </div>

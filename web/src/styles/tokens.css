@@ -1,10 +1,10 @@
-/* Hallmark · shape: app screen · genre: modern-minimal · theme: custom · surface: absolute
- * paper: #F6F2EB · accent: #A9431F · display: Plus Jakarta Sans · body: Plus Jakarta Sans
- * nav: glass top bar · signature: the memory search · states: loading, empty, error, full
- * axes: parchment/sans/persimmon · posture: settled · contrast: pass · v2.0.0 */
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: custom · modes: light+dark · palettes: synapse grove echo tide graphite · surface: absolute
+ * paper: #F7F9FF · accent: #7337AD · display: Newsreader · body: Plus Jakarta Sans
+ * nav: flat top bar · signature: the memory search · states: loading, empty, error, full
+ * axes: synapse/serif/violet · posture: settled · contrast: pass · v2.0.0 */
 /* Hallmark · pre-emit critique: P4 H4 E4 S4 R4 V4 · weakest: E (library, conversations, transcript, node, document and graph screens add four states per region; search adds idle plus four), activity and settings add four states per region; login carries no real data so the four states render from invented fixtures; the graph canvas is the signature and its type, size and motion cues have a table fallback */
-/* Hallmark · waive 7b · surface: absolute in the stamp, gates 40 and 41 pass · locked decision D4.3 wants absolute black canvas for night reading of memory */
 :root {
+  color-scheme: light dark;
   --space-2xs: 4px; --space-xs: 8px; --space-sm: 12px; --space-md: 16px; --space-lg: 24px; --space-xl: 40px; --space-2xl: 64px; --space-3xl: 96px; --space-4xl: 144px;
   --text-xs: 0.75rem; --text-sm: 0.875rem; --text-md: 1rem; --text-lg: 1.2rem; --text-xl: 1.44rem; --text-2xl: 1.728rem; --text-3xl: 2.074rem;
   --text-display-s: 1.44rem; --text-display: 1.728rem; --text-section: 1.2rem; --text-title: 1rem; --text-lead: 1rem;
@@ -13,7 +13,7 @@
   --container: 1440px; --gutter: 64px; --gap-columns: 32px; --section-gap-s: 120px; --section-gap: 144px; --section-gap-l: 176px;
   --topbar-h: 3.5rem;
   --z-base: 1; --z-raised: 10; --z-dropdown: 100; --z-sticky: 200; --z-sticky-nav: 300; --z-modal: 400; --z-toast: 500; --z-tooltip: 600;
-  --font-display: var(--font-body);
+  --font-display: var(--font-read);
   --font-body: "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, sans-serif;
   --font-read: "Newsreader Variable", ui-serif, Georgia, serif;
   --font-outlier: var(--font-body);
@@ -22,25 +22,53 @@
   --rule-hair: 1px; --shadow-card: 0 8px 24px rgb(0 0 0 / 0.12);
   --tracking-display: -0.02em;
   --glass-blur: blur(18px) saturate(140%);
-  --node-1: #D96B43; --node-2: #3B9B8E; --node-3: #D49A2A; --node-4: #7A8F4E; --node-5: #C45A72; --node-6: #5285B5;
-  --color-paper: #F6F2EB; --color-paper-2: #EFE9DF; --color-paper-3: #FBF8F3;
-  --glass-fill: #FBF8F3CC; --glass-edge: #D8CFC266; --glass-highlight: #FFFFFF99;
-  --color-ink: #221D18; --color-ink-2: #5E5347; --color-muted: #5E5347;
-  --color-accent: #A9431F; --color-accent-ink: #FFFFFF;
-  --color-accent-2: #1C6F64; --color-focus: #1C6F64;
-  --color-rule: #E0D7CA; --graph-edge: #C9BFAF;
-  --color-error: #9B2C2C;
+  --node-1: var(--color-accent); --node-2: var(--color-accent-2); --node-3: var(--color-voice); --node-4: var(--color-ink-2);
+  --node-5: color-mix(in srgb, var(--color-accent) 66%, var(--color-paper)); --node-6: color-mix(in srgb, var(--color-accent-2) 66%, var(--color-paper));
+  --color-paper-3: var(--color-paper); --color-muted: var(--color-ink-2);
+  --color-focus: var(--color-accent-2); --graph-edge: var(--color-line);
+  --graph-link: color-mix(in srgb, var(--color-line) 50%, var(--color-paper));
+  --color-accent-ink: #FFFFFF; --color-error: #9B2C2C;
+  --glass-fill: color-mix(in srgb, var(--color-paper) 80%, transparent);
+  --glass-edge: color-mix(in srgb, var(--color-rule) 40%, transparent);
+  --glass-highlight: #FFFFFF99;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --color-paper: #000000; --color-paper-2: #0E1110; --color-paper-3: #161A18;
-    --glass-fill: #161A18D1; --glass-edge: #2A302D80; --glass-highlight: #FFFFFF1F;
-    --color-ink: #EBF0EC; --color-ink-2: #A3B0A9; --color-muted: #A3B0A9;
-    --color-accent: #E06D44; --color-accent-ink: #000000;
-    --color-accent-2: #45B3A4; --color-focus: #45B3A4;
-    --color-rule: #1F2422; --graph-edge: #2A302D;
-    --color-error: #F2897C;
-  }
+:root[data-scheme="light"] { color-scheme: light; }
+:root[data-scheme="dark"] {
+  color-scheme: dark;
+  --color-accent-ink: var(--color-paper); --color-error: #F2897C;
+  --glass-fill: color-mix(in srgb, var(--color-paper-2) 82%, transparent);
+  --glass-edge: color-mix(in srgb, var(--color-rule) 50%, transparent);
+  --glass-highlight: #FFFFFF1F;
+}
+:root, [data-palette="synapse"] {
+  --color-paper: #F7F9FF; --color-paper-2: #E9EFFE; --color-ink: #171D3B; --color-ink-2: #465270; --color-accent: #7337AD; --color-accent-2: #204FC0; --color-rule: #C4CEE8; --color-line: #717FA4; --color-voice: #972E58; --color-note: #F8ECF3;
+}
+[data-palette="grove"] {
+  --color-paper: #F5F8F2; --color-paper-2: #E5EFE0; --color-ink: #17291E; --color-ink-2: #435C4A; --color-accent: #585F0B; --color-accent-2: #17613B; --color-rule: #C1D0BC; --color-line: #687F6C; --color-voice: #81375F; --color-note: #F4EDF1;
+}
+[data-palette="echo"] {
+  --color-paper: #FCF6FB; --color-paper-2: #F1E7F4; --color-ink: #321C34; --color-ink-2: #674E68; --color-accent: #324FA0; --color-accent-2: #743082; --color-rule: #DDC6DE; --color-line: #907194; --color-voice: #9B2544; --color-note: #FBE8EC;
+}
+[data-palette="tide"] {
+  --color-paper: #F2F9FC; --color-paper-2: #E0EFF6; --color-ink: #102B3D; --color-ink-2: #405D70; --color-accent: #3247A0; --color-accent-2: #006180; --color-rule: #B6D2DF; --color-line: #5E8092; --color-voice: #66429B; --color-note: #EDEEFA;
+}
+[data-palette="graphite"] {
+  --color-paper: #F8F8F7; --color-paper-2: #EBEBEA; --color-ink: #1D1E20; --color-ink-2: #51545A; --color-accent: #A02235; --color-accent-2: #353B46; --color-rule: #CCCDCE; --color-line: #76797F; --color-voice: #694851; --color-note: #F1EBED;
+}
+[data-scheme="dark"], [data-scheme="dark"] [data-palette="synapse"] {
+  --color-paper: #0E1120; --color-paper-2: #181E34; --color-ink: #E9EDFF; --color-ink-2: #ADB9DB; --color-accent: #C9A3FF; --color-accent-2: #92BAFF; --color-rule: #384465; --color-line: #788BB5; --color-voice: #FFA6C5; --color-note: #281C2E;
+}
+[data-scheme="dark"][data-palette="grove"], [data-scheme="dark"] [data-palette="grove"] {
+  --color-paper: #0E1511; --color-paper-2: #19251D; --color-ink: #E4F1E6; --color-ink-2: #ADC5B3; --color-accent: #D5DF71; --color-accent-2: #86D8A4; --color-rule: #384D3E; --color-line: #779881; --color-voice: #EFA9D1; --color-note: #291D27;
+}
+[data-scheme="dark"][data-palette="echo"], [data-scheme="dark"] [data-palette="echo"] {
+  --color-paper: #19111B; --color-paper-2: #291D30; --color-ink: #F5E7F5; --color-ink-2: #C7B0CD; --color-accent: #A6BBFF; --color-accent-2: #DFA9F4; --color-rule: #523956; --color-line: #AA87B0; --color-voice: #FF9FB3; --color-note: #351C29;
+}
+[data-scheme="dark"][data-palette="tide"], [data-scheme="dark"] [data-palette="tide"] {
+  --color-paper: #09161F; --color-paper-2: #102736; --color-ink: #E2F3FC; --color-ink-2: #AEC9DA; --color-accent: #A1B6FF; --color-accent-2: #67D9FC; --color-rule: #305063; --color-line: #729FB7; --color-voice: #D0B5FF; --color-note: #222541;
+}
+[data-scheme="dark"][data-palette="graphite"], [data-scheme="dark"] [data-palette="graphite"] {
+  --color-paper: #131415; --color-paper-2: #212325; --color-ink: #EEEFEF; --color-ink-2: #B9BCC2; --color-accent: #FF909F; --color-accent-2: #C9D2DF; --color-rule: #42454A; --color-line: #8C9199; --color-voice: #DFB8C2; --color-note: #2C2326;
 }
 .glass {
   background: var(--glass-fill);

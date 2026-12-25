@@ -9,9 +9,9 @@ import type { ConversationItem, ListPage } from "../types/api";
 
 const api = vi.hoisted(() => ({ getConversations: vi.fn(), getConversation: vi.fn(), getSession: vi.fn() }));
 vi.mock("../api/conversations", async () => {
-  const { queryOptions, keepPreviousData } = await import("@tanstack/react-query");
+  const { queryOptions } = await import("@tanstack/react-query");
   return {
-    conversationsQueryOptions: (p: never) => queryOptions({ queryKey: ["conversations", p] as const, queryFn: () => api.getConversations(p) as Promise<ListPage<ConversationItem>>, placeholderData: keepPreviousData }),
+    conversationsQueryOptions: (p: never) => queryOptions({ queryKey: ["conversations", p] as const, queryFn: () => api.getConversations(p) as Promise<ListPage<ConversationItem>> }),
     conversationQueryOptions: (id: string) => queryOptions({ queryKey: ["conversation", id] as const, queryFn: () => api.getConversation(id) }),
   };
 });

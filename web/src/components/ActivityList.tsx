@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { ENTITIES } from "../lib/activityParams";
-import { deviceLabel, edgeLabel, formatWhen, handleKey, kindLabel, localDay } from "../lib/format";
+import { deviceLabel, edgeLabel, formatWhen, handleKey, kindLabel, localDay, personaLabel } from "../lib/format";
 import { typeLabel } from "../lib/nodeTypes";
 import type { ActivityDevice, ActivityEntry, DocumentRef, EntityRef } from "../types/api";
 
@@ -16,7 +16,6 @@ const doc = (d: DocumentRef) => (
   <Link to="/docs/$key" params={{ key: handleKey(d.handle) }}>{d.date} {kindLabel(d.kind)}</Link>
 );
 const nodeOrGone = (e: EntityRef | null) => (e ? node(e) : "a forgotten entity");
-const section = (s: string) => s.replace(/_/g, " ");
 
 function sentence(e: ActivityEntry): ReactNode {
   const s = e.subject;
@@ -39,7 +38,7 @@ function sentence(e: ActivityEntry): ReactNode {
     case "link":
       return <>Linked {nodeOrGone(s.src)} {edgeLabel(s.edge_type)} {nodeOrGone(s.dst)}</>;
     case "persona":
-      return `Set persona: ${section(s.section)}`;
+      return <>Set persona: <Link to="/persona">{personaLabel(s.section)}</Link></>;
     case "conversation":
       return <Link to="/conversations/$id" params={{ id: s.id }}>Captured a conversation</Link>;
   }

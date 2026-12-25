@@ -25,16 +25,30 @@ beforeEach(() => {
 
 describe("router", () => {
   it("keeps numeric-looking search values as strings", async () => {
+    vi.stubGlobal("fetch", () => new Promise(() => {}));
     const app = mount("/search?q=2024&type=Person&from=2026-01-01");
     await screen.findByRole("heading", { name: "Search" });
     expect(app.router.state.location.search).toEqual({ q: "2024", type: "Person", from: "2026-01-01" });
+    vi.unstubAllGlobals();
   });
 
   it("serializes navigation without JSON quoting", async () => {
-    const app = mount("/search");
+    vi.stubGlobal("fetch", () => new Promise(() => {}));
+    const app = mount("/search?q=kiln");
     await screen.findByRole("heading", { name: "Search" });
     await app.router.navigate({ to: "/search", search: { q: "2024" } });
     expect(app.router.state.location.href).toBe("/search?q=2024");
+    vi.unstubAllGlobals();
+  });
+
+  it("redirects blank /search to home without requests", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    const app = mount("/search?q=%20");
+    await screen.findByRole("heading", { level: 1, name: /Hippocampus/ });
+    expect(app.router.state.location.pathname).toBe("/");
+    expect(fetchMock).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
   });
 
   it("renders the node view", async () => {
@@ -88,7 +102,7 @@ describe("router", () => {
 
   it("keeps library params as strings", async () => {
     const app = mount("/library?view=documents&kind=journal&after=c");
-    await screen.findByRole("heading", { name: "Library" });
+    await screen.findByRole("heading", { name: "Index" });
     expect(app.router.state.location.search).toEqual({ view: "documents", kind: "journal", after: "c" });
   });
 

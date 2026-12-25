@@ -1,0 +1,40 @@
+# Changelog
+
+## 1.2.0 - 2026-12-25
+
+The cloud web UI becomes a personal memory wiki. There is no schema migration and no new
+runtime dependency. The web UI stays read-only for memory.
+
+### Added
+
+- Private home with a single search field and page suggestions while typing.
+- Pages read as articles: linked names with previews, connections, a local map, a trail of the
+  pages visited, and dated excerpts split into the owner's words and agent material.
+- Index of every page and document, document reader, conversations and activity.
+- Search results with filters and an Agent Lens note on what an unfiltered search means.
+- Living Persona, Personal Dictionary and Memory Timeline pages.
+- Graph exploration: Focus Mode, shortest path between two pages, and a Source Inspector for
+  the recorded source of a relationship.
+- Privacy Mode: Alt+Shift+H or the on-screen control hides the wiki. It is a cover, not a lock.
+- Read routes `/api/suggest`, `/api/persona`, `/api/relation`, `/api/dictionary` and
+  `/api/timeline/*`.
+
+### Changed
+
+- The global graph uses circles in palette colors, avoids overlapping nodes and reads more like
+  a map: thin links, labels that fade in with zoom.
+- `/api/graph` links carry each stored relationship's direction and type.
+- The document read returns `occurred_at` and `saved_at`.
+- A forgotten conversation now answers 410 Gone.
+
+### Fixed
+
+- The graph failed to lay out its links ("node not found") in 1.0.0.
+- Cached views no longer show the names of forgotten pages and documents once the server has
+  reported them gone.
+
+### Known limits
+
+- Only documents with a recorded occurrence date appear on a date in the Memory Timeline; the
+  rest are listed under "No date recorded". Other lists still show the save day when no
+  occurrence date was recorded.

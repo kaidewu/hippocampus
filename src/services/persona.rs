@@ -1,5 +1,6 @@
 use std::time::Instant;
 
+use super::library::LibraryService;
 use super::memory::{MemoryService, ServiceError};
 use super::read::invalid;
 use super::remember::Issues;
@@ -9,8 +10,8 @@ use crate::domain::{
     Change, ErrorCode, HandleKind, Hlc, Issue, PersonaSection, normalize_text, persona_id,
 };
 use crate::schemas::{
-    BriefOutput, BriefSection, BriefSelf, BriefTerm, PROFILE_V, PersonaOutcome, ProfileResponse,
-    ProfileView, ProfileWrite, UpdatePersonaInput,
+    BriefOutput, BriefSection, BriefSelf, BriefTerm, LivingPersona, LivingSection, PROFILE_V,
+    PersonaOutcome, ProfileResponse, ProfileView, ProfileWrite, UpdatePersonaInput,
 };
 use crate::storage::{PersonaRow, PersonaVersion, StorageError};
 
@@ -304,6 +305,34 @@ impl MemoryService {
             nodes: rows.nodes,
             docs: rows.docs,
         })
+    }
+}
+
+impl LibraryService {
+    pub async fn persona(&self) -> Result<LivingPersona, ServiceError> {
+        let mut sections = Vec::with_capacity(PersonaSection::ALL.len());
+        for section in PersonaSection::ALL.iter().copied() {
+            let row = self.storage.persona_section(section).await?;
+            sections.push(living(section, row));
+        }
+        Ok(LivingPersona { sections })
+    }
+}
+
+fn living(section: PersonaSection, row: Option<PersonaRow>) -> LivingSection {
+    let Some(row) = row else {
+        return LivingSection {
+            section,
+            content: None,
+            updated_by: None,
+            updated_at: None,
+        };
+    };
+    LivingSection {
+        section,
+        content: Some(row.content).filter(|c| !c.trim().is_empty()),
+        updated_by: Some(row.updated_by).filter(|by| !by.trim().is_empty() && by != "unknown"),
+        updated_at: i64::try_from(row.rev.ms).ok().filter(|ms| *ms != 0),
     }
 }
 

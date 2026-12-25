@@ -6,11 +6,11 @@ import { ErrorState } from "../components/ErrorState";
 import { Skeleton } from "../components/Skeleton";
 import { Tombstone } from "../components/Tombstone";
 import { TypeBadge } from "../components/TypeBadge";
-import { handleKey, kindLabel, langName } from "../lib/format";
+import { handleKey, kindLabel, langName, localDay } from "../lib/format";
 import type { DocumentDetail } from "../types/api";
 
 const docRoute = getRouteApi("/_app/docs/$key");
-const back = <Link to="/library" search={{ view: "documents" }}>Library</Link>;
+const back = <Link to="/library" search={{ view: "documents" }}>Index</Link>;
 
 function VersionSwitch({ doc, alternate }: { doc: DocumentDetail & { original: NonNullable<DocumentDetail["original"]> }; alternate: boolean }) {
   const same = doc.original.lang === doc.lang;
@@ -18,20 +18,28 @@ function VersionSwitch({ doc, alternate }: { doc: DocumentDetail & { original: N
   const other = same ? `${langName(doc.lang)} · other version` : langName(doc.original.lang);
   return (
     <nav className="section-nav" aria-label="Document versions">
-      <Link to="/docs/$key" params={{ key: handleKey(doc.handle) }} search={{}} replace aria-current={alternate ? undefined : "page"}>{written}</Link>
-      <Link to="/docs/$key" params={{ key: handleKey(doc.handle) }} search={{ view: "alternate" }} replace aria-current={alternate ? "page" : undefined}>{other}</Link>
+      <Link to="/docs/$key" params={{ key: handleKey(doc.handle) }} search={{}} activeOptions={{ exact: true }} replace aria-current={alternate ? undefined : "page"}>{written}</Link>
+      <Link to="/docs/$key" params={{ key: handleKey(doc.handle) }} search={{ view: "alternate" }} activeOptions={{ exact: true }} replace aria-current={alternate ? "page" : undefined}>{other}</Link>
     </nav>
   );
+}
+
+function Attribution({ doc, other }: { doc: DocumentDetail; other: boolean }) {
+  if (other) return <p className="attribution">Another stored version, not the text as written</p>;
+  if (doc.author === "user") return <p className="attribution attribution-user">In my words</p>;
+  return <p className="attribution">Written by an agent</p>;
 }
 
 function Reader({ doc }: { doc: DocumentDetail }) {
   const alternate = docRoute.useSearch().view === "alternate";
   const original = doc.original;
-  const showing = alternate && original ? original : doc;
+  const other = alternate && original ? original : null;
+  const showing = other ?? doc;
   const lang = showing.lang;
   return (
     <>
       {original && <VersionSwitch doc={{ ...doc, original }} alternate={alternate} />}
+      <Attribution doc={doc} other={other !== null} />
       <article className="reader" lang={lang === "und" ? undefined : lang}>{showing.text}</article>
     </>
   );
@@ -40,12 +48,11 @@ function Reader({ doc }: { doc: DocumentDetail }) {
 function Document({ doc }: { doc: DocumentDetail }) {
   return (
     <>
-      <p>{back}</p>
       <header className="reader-head">
-        <h1>{doc.date} · {kindLabel(doc.kind)}</h1>
+        <h1>{doc.occurred_at ? `${doc.occurred_at} · ${kindLabel(doc.kind)}` : `${kindLabel(doc.kind)} · no date recorded`}</h1>
         <p className="conversation-meta">
-          <span>Written by {doc.author === "user" ? "You" : "an agent"}</span>
-          <span>{doc.client}</span>
+          <span>Saved {localDay(doc.saved_at)}</span>
+          <span>Saved from {doc.client}</span>
           <span>{langName(doc.lang)}</span>
         </p>
         <p className="cell-sub">{doc.handle}</p>

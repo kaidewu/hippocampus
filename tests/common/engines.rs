@@ -8,7 +8,7 @@ use hippocampus::storage::{
 use tempfile::TempDir;
 
 #[path = "pg.rs"]
-mod pg;
+pub mod pg;
 
 pub trait StorageAll: Storage + CloudAuthStore {}
 impl<T: Storage + CloudAuthStore> StorageAll for T {}

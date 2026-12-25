@@ -65,6 +65,14 @@ describe("ActivityView", () => {
     expect(await screen.findByText(/Nothing saved yet/)).toBeInTheDocument();
   });
 
+  it.each([0, 1])("Clear filters button %i leaves focus on the heading", async (index) => {
+    api.getActivity.mockResolvedValue(page([]));
+    mount("/activity?op=create");
+    await screen.findByText("No changes match these filters.");
+    await userEvent.click(screen.getAllByRole("button", { name: "Clear filters" })[index] as HTMLElement);
+    expect(screen.getByRole("heading", { level: 1, name: "Activity" })).toHaveFocus();
+  });
+
   it("filtered empty offers Clear filters that replaces the URL", async () => {
     api.getActivity.mockResolvedValue(page([]));
     const { history } = mount("/activity?op=create");

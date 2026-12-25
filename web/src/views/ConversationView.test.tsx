@@ -51,6 +51,13 @@ describe("ConversationView", () => {
     expect(screen.getByRole("link", { name: "All conversations" })).toBeInTheDocument();
   });
 
+  it("names client and project apart when they are equal", async () => {
+    api.getConversation.mockResolvedValue(detail({ client: "kiln", project: "kiln" }));
+    mount();
+    expect(await screen.findByText("Saved from kiln")).toBeInTheDocument();
+    expect(screen.getByText("Project kiln")).toBeInTheDocument();
+  });
+
   it("loading", async () => {
     api.getConversation.mockReturnValue(new Promise(() => {}));
     mount();

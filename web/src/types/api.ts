@@ -79,6 +79,40 @@ export interface ListPage<T> {
   prev: string | null;
 }
 
+export interface DictionaryParams extends CursorParams {
+  q?: string;
+  entry?: string;
+}
+
+export interface TimelineParams extends CursorParams {
+  node?: string;
+  person?: string;
+  place?: string;
+  emotion?: string;
+  theme?: string;
+  year?: string;
+  period?: string;
+}
+
+export interface TimelinePeriods {
+  periods: { period: string; total: number }[];
+}
+
+export interface TimelineMemory {
+  handle: string;
+  occurred_at: string | null;
+  saved_at: number;
+  kind: DocKind;
+  author: Author;
+  client: string;
+  lang: string;
+  preview: string;
+}
+
+export interface TimelineChoices {
+  pages: EntityRef[];
+}
+
 export interface LibraryNode {
   handle: string;
   name: string;
@@ -158,6 +192,33 @@ export interface EntityRef {
   node_type: NodeType;
 }
 
+/** A relationship in its stored direction. */
+export interface Relationship {
+  from: EntityRef;
+  edge_type: string;
+  to: EntityRef;
+}
+
+export interface SourceExcerpt {
+  handle: string;
+  kind: DocKind;
+  lang: string;
+  author: Author;
+  client: string;
+  occurred_at: string | null;
+  saved_at: number;
+  excerpt: string;
+  truncated: boolean;
+}
+
+export type RelationSource = ({ state: "recorded" } & SourceExcerpt) | { state: "none" } | { state: "forgotten" };
+
+export interface RelationDetail extends Relationship {
+  note: string | null;
+  recorded_at: number;
+  source: RelationSource;
+}
+
 export interface DocumentRef {
   handle: string;
   date: string;
@@ -214,6 +275,8 @@ export interface DocumentDetail {
   author: Author;
   client: string;
   text: string;
+  occurred_at: string | null;
+  saved_at: number;
   nodes: EntityRef[];
   original: DocOriginal | null;
 }
@@ -230,15 +293,25 @@ export interface GraphLink {
   target: string;
 }
 
+export interface GraphRelation {
+  dir: LinkDir;
+  edge_type: string;
+}
+
+export interface StoredLink extends GraphLink {
+  relations: GraphRelation[];
+}
+
 export interface GraphResponse {
   nodes: GraphNode[];
-  links: GraphLink[];
+  links: StoredLink[];
   total: number;
 }
 
 export interface GraphParams {
   hide?: string;
   self?: "show";
+  unlinked?: "hide";
 }
 
 export type PersonaSection =
@@ -248,6 +321,17 @@ export type PersonaSection =
   | "tastes_likes"
   | "dislikes_boundaries"
   | "communication_patterns";
+
+export interface LivingSection {
+  section: PersonaSection;
+  content: string | null;
+  updated_by: string | null;
+  updated_at: number | null;
+}
+
+export interface LivingPersona {
+  sections: LivingSection[];
+}
 
 export type ActivitySubject =
   | { kind: "node"; node: EntityRef }
@@ -309,4 +393,15 @@ export interface SettingsResponse {
 export interface PasswordChange {
   current: string;
   new: string;
+}
+
+export interface SuggestedPage {
+  handle: string;
+  name: string;
+  node_type: NodeType;
+  alias: string | null;
+}
+
+export interface SuggestResponse {
+  pages: SuggestedPage[];
 }
