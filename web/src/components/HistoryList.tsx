@@ -47,6 +47,10 @@ function sentence(entry: HistoryEntry): { text: ReactNode; extra?: string } {
       return { text: `Original ${FIELD_LABELS[entry.field]} recorded (${langName(entry.lang)})` };
     case "attachment_added":
       return { text: "Attachment added" };
+    case "closed":
+      return { text: "Closed" };
+    case "reopened":
+      return { text: "Reopened" };
   }
 }
 

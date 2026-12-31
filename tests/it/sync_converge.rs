@@ -200,3 +200,41 @@ async fn bootstrap_replay_equals_source() {
     assert_eq!(again.applied, 0);
     assert_eq!(expected, fresh.dump().await);
 }
+
+#[tokio::test]
+async fn offline_close_and_confirm_of_a_thread_converge() {
+    let a = Replica::open().await;
+    let b = Replica::open().await;
+    let thread = |text: &str, extra: serde_json::Value| {
+        let mut entity = json!({"type": "OpenThread", "name": "Fix the invented shed roof"});
+        entity
+            .as_object_mut()
+            .unwrap()
+            .extend(extra.as_object().unwrap().clone());
+        json!({"text": text, "author": "user", "entities": [entity]})
+    };
+    a.remember(thread("The roof leaks.", json!({}))).await;
+    let base: Vec<ChangeRecord> = a.log_after(0).await.into_iter().map(|l| l.record).collect();
+    b.apply(&base).await.unwrap();
+    let (seq_a, seq_b) = (tail_after_last(&a).await, tail_after_last(&b).await);
+
+    a.remember(thread("The roof is fixed.", json!({"status": "closed"})))
+        .await;
+    b.remember(thread("Still leaking.", json!({"status": "open"})))
+        .await;
+    let a_tail: Vec<ChangeRecord> = a
+        .log_after(seq_a)
+        .await
+        .into_iter()
+        .map(|l| l.record)
+        .collect();
+    let b_tail: Vec<ChangeRecord> = b
+        .log_after(seq_b)
+        .await
+        .into_iter()
+        .map(|l| l.record)
+        .collect();
+    a.apply(&b_tail).await.unwrap();
+    b.apply(&a_tail).await.unwrap();
+    assert_eq!(a.dump().await, b.dump().await);
+}

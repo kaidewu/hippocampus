@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use hippocampus::domain::{Author, ErrorCode, NodeType};
+use hippocampus::domain::{Author, ErrorCode, NodeType, ThreadStatement, ThreadStatus, fold};
 use hippocampus::recall::filter::SearchFilter;
 use hippocampus::recall::score::{Params, rank};
 use hippocampus::schemas::{RecallInput, RecallOutput, RememberInput, SearchResponse};
@@ -510,4 +510,51 @@ async fn text_only_document_anchors_on_a_hit() {
         near.contains("lantern") || near.contains("harbor"),
         "{near}"
     );
+}
+
+#[tokio::test]
+async fn closing_a_thread_changes_only_the_mark() {
+    let f = fixture().await;
+    remember(
+        &f,
+        json!({
+            "text": "The invented shed roof leaks near the kiln.",
+            "entities": [
+                {"type": "OpenThread", "name": "Fix the shed roof", "summary": "The roof leaks by the kiln."},
+                {"type": "Theme", "name": "Kiln", "summary": "A kiln in the shed."}
+            ]
+        }),
+    )
+    .await;
+    let ask = input("shed roof kiln", &[], None);
+    let now = 1_800_000_000_000;
+    let before = f.recall.recall_at(ask, now).await.unwrap();
+    assert!(before.nodes.iter().all(|n| n.closed_on.is_none()));
+
+    let mut tx = f.storage.begin_write().await.unwrap();
+    let thread = tx
+        .find_by_norm(NodeType::OpenThread, &fold("Fix the shed roof"))
+        .await
+        .unwrap()
+        .unwrap()
+        .id;
+    let statement = ThreadStatement {
+        status: ThreadStatus::Closed,
+        at_ms: 0,
+    };
+    tx.set_thread_statement(thread, statement).await.unwrap();
+    tx.commit().await.unwrap();
+
+    let ask = input("shed roof kiln", &[], None);
+    let mut after = f.recall.recall_at(ask, now).await.unwrap();
+    let marked: Vec<_> = after
+        .nodes
+        .iter_mut()
+        .filter_map(|n| n.closed_on.take().map(|d| (n.name.clone(), d)))
+        .collect();
+    assert_eq!(
+        marked,
+        [("Fix the shed roof".to_owned(), "1970-01-01".to_owned())]
+    );
+    assert_eq!(after, before);
 }

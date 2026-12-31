@@ -3,7 +3,9 @@ use std::time::Instant;
 use super::forget::reject_forgotten;
 use super::memory::{Candidate, MemoryService, Pick, ServiceError, field_error, pick};
 use crate::domain::validate::check_offset;
-use crate::domain::{ErrorCode, HandleKind, Hlc, Issue, PersonaSection, parse_handle};
+use crate::domain::{
+    ErrorCode, HandleKind, Hlc, Issue, PersonaSection, ThreadStatement, parse_handle,
+};
 use crate::schemas::{
     CardDoc, CardEdge, DocumentPage, LinkDir, NodeCard, PageNode, PersonaPage, ReadInput,
     ReadOutput,
@@ -208,6 +210,7 @@ impl MemoryService {
             node_type: card.node.node_type,
             aliases: card.aliases,
             summary: card.summary,
+            closed_on: card.statement.as_ref().and_then(ThreadStatement::closed_on),
             edges,
             docs: card
                 .docs

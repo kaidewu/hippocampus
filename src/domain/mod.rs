@@ -29,6 +29,6 @@ pub use secret::{
 };
 pub use types::{
     AttachmentOwner, Author, DocKind, EdgeType, LangTag, NodeType, OriginalEntity, OriginalField,
-    PersonaSection,
+    PersonaSection, ThreadStatement, ThreadStatus, utc_day,
 };
 pub use validate::{ErrorCode, Issue};

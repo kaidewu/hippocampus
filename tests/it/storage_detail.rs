@@ -3,8 +3,12 @@ use crate::common;
 use std::sync::Arc;
 
 use common::engines::{StorageAll, both_engines};
-use hippocampus::domain::change::{NodeAddAlias, PAYLOAD_V, Scrubbed};
-use hippocampus::domain::{Change, ChangeRecord, Hlc, LangTag, OriginalEntity, OriginalField};
+use hippocampus::domain::change::{
+    NodeAddAlias, NodeFields, NodeSet, PAYLOAD_V, STATUS_V, Scrubbed,
+};
+use hippocampus::domain::{
+    Change, ChangeRecord, Hlc, LangTag, OriginalEntity, OriginalField, ThreadStatus,
+};
 use hippocampus::schemas::{
     ForgetRequest, ForgetResponse, MergePair, MergeRequest, MergeResponse, RememberInput,
     RememberOutcome,
@@ -289,6 +293,70 @@ async fn excludes_scrubbed(store: Arc<dyn StorageAll>) {
             .any(|c| matches!(c.record.change, Change::Scrubbed(..)))
     );
 }
+
+async fn statements_cover_the_merged_group(store: Arc<dyn StorageAll>) {
+    let f = fx(store).await;
+    let (s, l) = (f.pair.survivor, f.pair.loser);
+    let ced = node_id(&f.store, "Ced").await;
+    let status = |status| NodeSet {
+        v: STATUS_V,
+        set: NodeFields {
+            status: Some(status),
+            ..NodeFields::default()
+        },
+    };
+    let text = |name: Option<&str>, summary: Option<&str>| NodeSet {
+        v: PAYLOAD_V,
+        set: NodeFields {
+            name: name.map(str::to_owned),
+            summary: summary.map(str::to_owned),
+            status: None,
+        },
+    };
+    let changes = [
+        Change::NodeUpdate(s, status(ThreadStatus::Open)),
+        Change::NodeUpdate(l, status(ThreadStatus::Closed)),
+        Change::NodeUpdate(ced, status(ThreadStatus::Closed)),
+        Change::NodeUpdate(s, text(Some("Invented rename"), None)),
+        Change::NodeUpdate(s, text(None, Some("Invented summary"))),
+        Change::Scrubbed(
+            s,
+            Scrubbed {
+                entity: "node",
+                op: "update",
+            },
+        ),
+    ];
+    let mut tx = f.store.begin_write().await.unwrap();
+    for (i, change) in changes.into_iter().enumerate() {
+        let record = ChangeRecord {
+            change_id: Uuid::from_u128(700 + i as u128),
+            device_id: "test".into(),
+            hlc: Hlc {
+                ms: 10 + i as u64,
+                counter: 0,
+            },
+            change,
+        };
+        assert!(tx.append_applied(&record, false).await.unwrap());
+    }
+    tx.commit().await.unwrap();
+    let mut found: Vec<Uuid> = f
+        .store
+        .thread_statements(s)
+        .await
+        .unwrap()
+        .iter()
+        .map(|c| c.record.change_id)
+        .collect();
+    found.sort_unstable();
+    assert_eq!(found, [Uuid::from_u128(700), Uuid::from_u128(701)]);
+}
+both_engines!(
+    statements_cover_the_merged_group,
+    statements_cover_the_merged_group_sqlite,
+    statements_cover_the_merged_group_pg
+);
 
 async fn linked_docs_filter(store: Arc<dyn StorageAll>) {
     let f = fx(store).await;

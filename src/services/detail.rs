@@ -7,14 +7,18 @@ use super::library::{LibraryService, log};
 use super::memory::ServiceError;
 use super::read::{card_edges, invalid, resolve_document, resolve_node};
 use crate::domain::change::{EdgeCreate, OriginalSet};
-use crate::domain::{Change, ErrorCode, HandleKind, Issue, handle_key, parse_handle};
+use crate::domain::{
+    Change, ErrorCode, HandleKind, Issue, NodeType, ThreadStatement, ThreadStatus, handle_key,
+    parse_handle,
+};
 use crate::schemas::library::{LibraryDoc, ListPage};
 use crate::schemas::{
     DocOriginal, DocumentDetail, DocumentRef, EntityRef, HistoryEntry, HistoryEvent, HistoryPage,
     LinkDir, NodeDetail, history_cursor,
 };
 use crate::storage::{
-    DateSort, DocListFilter, HistoryKey, NodeRef, PageAt, PageKey, Storage, StorageError,
+    DateSort, DocListFilter, HistoryKey, LoggedChange, NodeRef, PageAt, PageKey, Storage,
+    StorageError,
 };
 
 const HISTORY_PAGE: u32 = 50;
@@ -88,6 +92,30 @@ fn history_event(change: &Change, group: &[Uuid], refs: &Refs) -> Option<History
         Change::AttachmentAdd(..) => HistoryEvent::AttachmentAdded,
         _ => return None,
     })
+}
+
+/// Keyed by `seq`. An `open` that does not follow a `closed` only confirms the thread.
+fn thread_events(mut statements: Vec<LoggedChange>) -> HashMap<i64, HistoryEvent> {
+    statements.sort_by(|a, b| {
+        (a.record.hlc, &a.record.device_id).cmp(&(b.record.hlc, &b.record.device_id))
+    });
+    let mut events = HashMap::new();
+    let mut closed = false;
+    for c in statements {
+        let Change::NodeUpdate(_, u) = &c.record.change else {
+            continue;
+        };
+        let Some(status) = u.set.status else {
+            continue;
+        };
+        if status == ThreadStatus::Closed {
+            events.insert(c.seq, HistoryEvent::Closed);
+        } else if closed {
+            events.insert(c.seq, HistoryEvent::Reopened);
+        }
+        closed = status == ThreadStatus::Closed;
+    }
+    events
 }
 
 async fn resolve_refs(
@@ -190,6 +218,7 @@ impl LibraryService {
             name: node.name,
             node_type: node.node_type,
             summary: card.summary,
+            closed_on: card.statement.as_ref().and_then(ThreadStatement::closed_on),
             aliases: card.aliases,
             links,
             redirected_from,
@@ -237,11 +266,18 @@ impl LibraryService {
             .map(|c| c.record.change.clone())
             .collect();
         let refs = resolve_refs(storage, &changes, &rows.group).await?;
+        let mut statements = if node.node_type == NodeType::OpenThread {
+            thread_events(storage.thread_statements(node.id).await?)
+        } else {
+            HashMap::new()
+        };
         let items: Vec<HistoryEntry> = rows
             .changes
             .iter()
             .filter_map(|c| {
-                let event = history_event(&c.record.change, &rows.group, &refs)?;
+                let event = statements
+                    .remove(&c.seq)
+                    .or_else(|| history_event(&c.record.change, &rows.group, &refs))?;
                 Some(HistoryEntry {
                     at: c.record.hlc.ms as i64,
                     device: c.record.device_id.clone(),
@@ -316,9 +352,11 @@ mod tests {
     use super::*;
     use crate::domain::change::{
         AttachmentAdd, BlobCreate, EdgeFields, EdgeSet, NodeAddAlias, NodeCreate, NodeDocumentAdd,
-        NodeFields, NodeMerge, NodeSet, PAYLOAD_V, REDACT_V, Redact, RedactTarget, Scrubbed,
+        NodeFields, NodeMerge, NodeSet, PAYLOAD_V, REDACT_V, Redact, RedactTarget, STATUS_V,
+        Scrubbed,
     };
     use crate::domain::{AttachmentOwner, EdgeType, LangTag, NodeType, OriginalEntity};
+    use crate::domain::{ChangeRecord, Hlc};
     use crate::domain::{OriginalField, change::MarkerSet};
 
     fn id(n: u128) -> Uuid {
@@ -335,6 +373,47 @@ mod tests {
             source_doc_id: None,
             created_at: 7,
         }
+    }
+
+    fn statement(seq: i64, ms: u64, device: &str, status: ThreadStatus) -> LoggedChange {
+        LoggedChange {
+            seq,
+            record: ChangeRecord {
+                change_id: id(seq as u128),
+                device_id: device.into(),
+                hlc: Hlc { ms, counter: 0 },
+                change: Change::NodeUpdate(
+                    id(1),
+                    NodeSet {
+                        v: STATUS_V,
+                        set: NodeFields {
+                            status: Some(status),
+                            ..NodeFields::default()
+                        },
+                    },
+                ),
+            },
+        }
+    }
+
+    #[test]
+    fn thread_events_reads_the_whole_sequence() {
+        use HistoryEvent::{Closed as C, Reopened as R};
+        use ThreadStatus::{Closed, Open};
+        let run = vec![
+            statement(1, 1, "a", Closed),
+            statement(2, 2, "a", Open),
+            statement(3, 3, "a", Open),
+            statement(4, 4, "a", Closed),
+        ];
+        let expected = HashMap::from([(1, C), (2, R), (4, C)]);
+        assert_eq!(thread_events(run.clone()), expected);
+        assert_eq!(thread_events(run.into_iter().rev().collect()), expected);
+        assert!(thread_events(vec![statement(1, 1, "a", Open)]).is_empty());
+        let twice = vec![statement(1, 1, "a", Closed), statement(2, 2, "a", Closed)];
+        assert_eq!(thread_events(twice), HashMap::from([(1, C), (2, C)]));
+        let tie = vec![statement(1, 5, "b", Closed), statement(2, 5, "a", Open)];
+        assert_eq!(thread_events(tie), HashMap::from([(1, C)]));
     }
 
     #[test]
@@ -376,6 +455,7 @@ mod tests {
                     set: NodeFields {
                         name: None,
                         summary: summary.map(str::to_owned),
+                        status: None,
                     },
                 },
             )

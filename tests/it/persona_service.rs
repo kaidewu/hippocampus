@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use hippocampus::domain::{ErrorCode, Hlc, PersonaSection, persona_id};
+use hippocampus::domain::{ErrorCode, Hlc, PersonaSection, persona_id, utc_day};
 use hippocampus::schemas::{
     PROFILE_V, PersonaOutcome, PersonaPage, ProfileResponse, ProfileWrite, ReadInput, ReadOutput,
     RememberInput, UpdatePersonaInput,
@@ -328,6 +328,78 @@ async fn brief_with_data() {
     );
     assert!(b.sections[1..].iter().all(|s| s.content.is_none()));
     assert_eq!((b.nodes, b.docs), (4, 1));
+}
+
+async fn say(f: &Fixture, text: &str, entity: Value) {
+    let input: RememberInput =
+        serde_json::from_value(json!({"text": text, "author": "user", "entities": [entity]}))
+            .unwrap();
+    f.svc.remember(input, "claude-code").await.unwrap();
+}
+
+/// Moves a thread and the document with `text` into the past.
+async fn backdate(f: &Fixture, name: &str, text: &str, days: i64) {
+    let ago = days * 86_400_000;
+    for (sql, key) in [
+        (
+            "UPDATE nodes SET created_at = created_at - ?1 WHERE name = ?2",
+            name,
+        ),
+        (
+            "UPDATE documents SET created_at = created_at - ?1 WHERE text = ?2",
+            text,
+        ),
+    ] {
+        sqlx::query(sql)
+            .bind(ago)
+            .bind(key)
+            .execute(&f.pool)
+            .await
+            .unwrap();
+    }
+}
+
+async fn dated_threads(f: &Fixture) -> Vec<(String, String)> {
+    let brief = f.svc.brief().await.unwrap();
+    assert!(brief.threads.iter().all(|t| t.handle.starts_with("n:")));
+    brief
+        .threads
+        .into_iter()
+        .map(|t| (t.name, t.last_news))
+        .collect()
+}
+
+#[tokio::test]
+async fn confirming_an_old_thread_dates_it_and_moves_it_to_the_top() {
+    let f = fixture().await;
+    let (old, newer) = ("The shed roof leaks.", "The choir has no director.");
+    say(&f, old, json!({"type": "OpenThread", "name": "Shed roof"})).await;
+    say(&f, newer, json!({"type": "OpenThread", "name": "Choir"})).await;
+    backdate(&f, "Shed roof", old, 90).await;
+    backdate(&f, "Choir", newer, 30).await;
+    let before = dated_threads(&f).await;
+    assert_eq!(
+        (before[0].0.as_str(), before[1].0.as_str()),
+        ("Choir", "Shed roof")
+    );
+
+    sqlx::query("UPDATE nodes SET updated_at = updated_at + 8640000000")
+        .execute(&f.pool)
+        .await
+        .unwrap();
+    assert_eq!(dated_threads(&f).await, before);
+
+    let confirm = json!({"type": "OpenThread", "name": "Shed roof", "status": "open"});
+    say(&f, old, confirm).await;
+    let stated: i64 =
+        sqlx::query_scalar("SELECT thread_stated_at FROM nodes WHERE name = 'Shed roof'")
+            .fetch_one(&f.pool)
+            .await
+            .unwrap();
+    let after = dated_threads(&f).await;
+    assert_eq!(after[0], ("Shed roof".to_owned(), utc_day(stated)));
+    assert_eq!(after[1], before[0]);
+    assert_eq!(f.svc.brief().await.unwrap().docs, 2);
 }
 
 fn read_input(handle: &str) -> ReadInput {

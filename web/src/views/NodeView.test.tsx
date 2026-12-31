@@ -1,6 +1,6 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { RouterProvider, createMemoryHistory } from "@tanstack/react-router";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -90,6 +90,46 @@ afterEach(() => {
 
 const noGraphError = () => expect(screen.queryByText("Could not load the graph view.")).toBeNull();
 const nodeCalls = () => api.apiFetch.mock.calls.filter(([p]) => !/\/(documents|history)/.test(String(p)));
+
+describe("NodeView closed thread", () => {
+  const thread = (closed_on?: string) => () => Promise.resolve(node({ node_type: "OpenThread", closed_on }));
+  const kind = () => document.querySelector(".article-kind")!;
+  const controls = () => ["button", "link", "textbox", "checkbox", "combobox"].map((role) => screen.queryAllByRole(role).length).concat(document.querySelectorAll("form").length);
+  const loaded = async () => {
+    await screen.findByText("Alias added: first alias");
+    await screen.findByText("Preview 1");
+  };
+
+  it("shows Closed and the date next to the type, outside the title", async () => {
+    routes.node = thread("2026-12-31");
+    mount();
+    await loaded();
+    expect(kind().textContent).toBe("Open thread · Closed 2026-12-31 n:abc123");
+    expect(kind().querySelector("time")).toHaveAttribute("datetime", "2026-12-31");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveAccessibleName("Alder");
+  });
+
+  it("leaves an open thread as it was", async () => {
+    routes.node = thread();
+    mount();
+    await loaded();
+    expect(kind().textContent).toBe("Open thread n:abc123");
+    expect(screen.queryByText(/Closed/)).toBeNull();
+  });
+
+  it("adds no control to the closed page", async () => {
+    routes.node = thread();
+    mount();
+    await loaded();
+    const open = controls();
+    cleanup();
+    routes.node = thread("2026-12-31");
+    mount();
+    await loaded();
+    expect(kind().textContent).toContain("Closed");
+    expect(controls()).toEqual(open);
+  });
+});
 
 describe("NodeView page states", () => {
   it("links to its timeline without reading it", async () => {

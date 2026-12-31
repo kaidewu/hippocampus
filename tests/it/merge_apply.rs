@@ -2,10 +2,10 @@ use crate::replica;
 
 use hippocampus::domain::change::{
     EdgeCreate, NodeAddAlias, NodeCreate, NodeFields, NodeMerge, NodeSet, PAYLOAD_V, RENAME_V,
-    Redact,
+    Redact, STATUS_V,
 };
 use hippocampus::domain::{
-    Change, ChangeRecord, EdgeType, NodeType, RedactTarget, edge_id, handle_key,
+    Change, ChangeRecord, EdgeType, NodeType, RedactTarget, ThreadStatus, edge_id, handle_key,
 };
 use hippocampus::storage::Storage;
 use hippocampus::sync::ApplyError;
@@ -31,6 +31,7 @@ fn summary(cid: u128, id: u128, d: &str, ms: u64, s: &str) -> ChangeRecord {
     let set = NodeFields {
         name: None,
         summary: Some(s.into()),
+        status: None,
     };
     let p = NodeSet { v: PAYLOAD_V, set };
     rec(cid, d, ms, 0, Change::NodeUpdate(uid(id), p))
@@ -169,6 +170,7 @@ fn rename(cid: u128, d: &str, ms: u64, id: u128, name: &str) -> ChangeRecord {
     let set = NodeFields {
         name: Some(name.to_owned()),
         summary: None,
+        status: None,
     };
     let p = NodeSet { v: RENAME_V, set };
     rec(cid, d, ms, 0, Change::NodeUpdate(uid(id), p))
@@ -339,4 +341,160 @@ async fn merge_does_not_bridge_through_redacted_node() {
         dumps.push(r.dump().await);
     }
     all_equal(&dumps);
+}
+
+fn status(cid: u128, id: u128, d: &str, ms: u64, status: ThreadStatus) -> ChangeRecord {
+    let set = NodeFields {
+        status: Some(status),
+        ..NodeFields::default()
+    };
+    let p = NodeSet { v: STATUS_V, set };
+    rec(cid, d, ms, 0, Change::NodeUpdate(uid(id), p))
+}
+
+fn threads() -> Vec<ChangeRecord> {
+    vec![
+        node(1, 100, "a", 1_000, NodeType::OpenThread, "Fence"),
+        node(3, 200, "a", 2_000, NodeType::OpenThread, "Gate"),
+    ]
+}
+
+const STATED: &str = "SELECT name || ' ' || thread_status || ' ' || thread_stated_at FROM nodes \
+                      WHERE thread_status IS NOT NULL ORDER BY name";
+const STATUS_STAMPS: &str = "SELECT device_id FROM stamps WHERE field = 'status'";
+
+async fn converge(base: &[ChangeRecord], orders: Vec<Vec<ChangeRecord>>) -> Replica {
+    let mut dumps = Vec::new();
+    let mut last = None;
+    for order in orders {
+        let r = Replica::open().await;
+        r.apply(base).await.unwrap();
+        for c in &order {
+            r.apply(std::slice::from_ref(c)).await.unwrap();
+        }
+        dumps.push(r.dump().await);
+        last = Some(r);
+    }
+    all_equal(&dumps);
+    last.unwrap()
+}
+
+#[tokio::test]
+async fn latest_statement_wins_in_every_order() {
+    use ThreadStatus::{Closed, Open};
+    for (first, second, want) in [
+        (Closed, Open, "Fence open 5100"),
+        (Open, Closed, "Fence closed 5100"),
+        (Closed, Closed, "Fence closed 5100"),
+    ] {
+        let ops = vec![
+            status(10, 100, "a", 5_000, first),
+            status(11, 100, "b", 5_100, second),
+        ];
+        let r = converge(&threads(), perms(ops)).await;
+        assert_eq!(q(&r, STATED).await, [want]);
+    }
+}
+
+#[tokio::test]
+async fn equal_hlc_statements_go_to_the_higher_device() {
+    let ops = vec![
+        status(10, 100, "b", 5_000, ThreadStatus::Open),
+        status(11, 100, "a", 5_000, ThreadStatus::Closed),
+    ];
+    let r = converge(&threads(), perms(ops)).await;
+    assert_eq!(q(&r, STATED).await, ["Fence open 5000"]);
+    assert_eq!(q(&r, STATUS_STAMPS).await, ["b"]);
+}
+
+#[tokio::test]
+async fn close_and_summary_edit_both_survive() {
+    let ops = vec![
+        status(10, 100, "a", 5_000, ThreadStatus::Closed),
+        summary(11, 100, "b", 5_100, "Posts."),
+    ];
+    let r = converge(&threads(), perms(ops)).await;
+    assert_eq!(q(&r, STATED).await, ["Fence closed 5000"]);
+    assert_eq!(
+        q(&r, "SELECT summary FROM nodes WHERE summary IS NOT NULL").await,
+        ["Posts."]
+    );
+}
+
+#[tokio::test]
+async fn statement_follows_a_merge() {
+    let ops = vec![
+        status(10, 200, "a", 5_000, ThreadStatus::Closed),
+        merge(11, "b", 5_100, 200, 100),
+    ];
+    let r = converge(&threads(), perms(ops)).await;
+    assert_eq!(q(&r, STATED).await, ["Fence closed 5000"]);
+
+    let ops = vec![
+        status(10, 100, "a", 5_000, ThreadStatus::Closed),
+        status(11, 200, "b", 5_100, ThreadStatus::Open),
+        merge(12, "a", 5_200, 200, 100),
+    ];
+    let r = converge(&threads(), perms(ops)).await;
+    assert_eq!(q(&r, STATED).await, ["Fence open 5100"]);
+}
+
+#[tokio::test]
+async fn merge_into_another_type_shows_no_state_until_redacted() {
+    let base = vec![
+        node(1, 100, "a", 500, NodeType::Goal, "Garden"),
+        node(3, 200, "a", 2_000, NodeType::OpenThread, "Gate"),
+    ];
+    let close = status(10, 200, "a", 5_000, ThreadStatus::Closed);
+    let ops = vec![close.clone(), merge(11, "b", 5_100, 100, 200)];
+    let r = converge(&base, perms(ops.clone())).await;
+    assert_eq!(q(&r, LIVE).await, ["Garden"]);
+    assert!(q(&r, STATED).await.is_empty());
+    assert!(q(&r, STATUS_STAMPS).await.is_empty());
+
+    let mut ops = ops;
+    ops.push(redact(12, "c", 6_000, 100));
+    let r = converge(&base, perms(ops)).await;
+    assert_eq!(q(&r, STATED).await, ["Gate closed 5000"]);
+}
+
+#[tokio::test]
+async fn redacting_the_merged_thread_drops_its_statement() {
+    let ops = vec![
+        status(10, 200, "a", 5_000, ThreadStatus::Closed),
+        merge(11, "b", 5_100, 200, 100),
+        redact(12, "c", 6_000, 200),
+    ];
+    let r = converge(&threads(), perms(ops)).await;
+    assert!(q(&r, STATED).await.is_empty());
+    assert!(q(&r, STATUS_STAMPS).await.is_empty());
+
+    let ops = vec![
+        status(10, 100, "a", 5_000, ThreadStatus::Closed),
+        status(11, 200, "b", 5_100, ThreadStatus::Open),
+        merge(12, "b", 5_200, 200, 100),
+        redact(13, "c", 6_000, 200),
+    ];
+    let r = converge(&threads(), perms(ops)).await;
+    assert_eq!(q(&r, STATED).await, ["Fence closed 5000"]);
+}
+
+#[tokio::test]
+async fn same_name_threads_keep_the_latest_statement() {
+    let a = node(1, 100, "a", 1_000, NodeType::OpenThread, "Fence");
+    let b = node(2, 200, "b", 1_100, NodeType::OpenThread, "Fence");
+    let close = status(10, 100, "a", 5_000, ThreadStatus::Closed);
+    for (ms, want) in [(4_000, "Fence closed 5000"), (6_000, "Fence open 6000")] {
+        let confirm = status(11, 200, "b", ms, ThreadStatus::Open);
+        let ops = vec![a.clone(), close.clone(), b.clone(), confirm.clone()];
+        let at = |p: &[ChangeRecord], c: &ChangeRecord| p.iter().position(|x| x == c);
+        let orders: Vec<_> = perms(ops)
+            .into_iter()
+            .filter(|p| at(p, &a) < at(p, &close) && at(p, &b) < at(p, &confirm))
+            .collect();
+        assert_eq!(orders.len(), 6);
+        let r = converge(&[], orders).await;
+        assert_eq!(q(&r, LIVE).await, ["Fence"]);
+        assert_eq!(q(&r, STATED).await, [want]);
+    }
 }

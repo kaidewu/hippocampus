@@ -522,6 +522,7 @@ pub mod fixtures {
             node_type: NodeType::Theme,
             aliases: vec!["kite".into(), "cometa".into()],
             summary: None,
+            closed_on: None,
             edges: vec![CardEdge {
                 dir: LinkDir::Out,
                 edge_type: "member".into(),

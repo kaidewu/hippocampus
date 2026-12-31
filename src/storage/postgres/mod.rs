@@ -19,6 +19,7 @@ use super::{
 use crate::domain::handle::{render, shortest_unique_len};
 use crate::domain::{
     Author, DocKind, HandleKind, Hlc, LangTag, NodeType, PersonaSection, RedactTarget,
+    ThreadStatement,
 };
 
 mod activity;
@@ -169,6 +170,18 @@ fn parse_col<T: FromStr>(row: &PgRow, col: &str, what: &'static str) -> Result<T
         .map_err(|_| StorageError::Corrupt(what))
 }
 
+pub(super) fn thread_statement(row: &PgRow) -> Result<Option<ThreadStatement>, StorageError> {
+    let Some(status) = row.try_get::<Option<String>, _>("thread_status")? else {
+        return Ok(None);
+    };
+    Ok(Some(ThreadStatement {
+        status: status
+            .parse()
+            .map_err(|_| StorageError::Corrupt("unknown thread status"))?,
+        at_ms: row.try_get("thread_stated_at")?,
+    }))
+}
+
 pub(super) fn node_ref(row: &PgRow) -> Result<NodeRef, StorageError> {
     Ok(NodeRef {
         id: uuid_col(row, "id")?,
@@ -280,7 +293,8 @@ impl Storage for PgStorage {
 
     async fn node_card(&self, id: Uuid) -> Result<Option<NodeCardRows>, StorageError> {
         let Some(row) = sqlx::query(
-            "SELECT id, handle, type, name, summary FROM nodes WHERE id = $1 AND deleted_at IS NULL",
+            "SELECT id, handle, type, name, summary, thread_status, thread_stated_at \
+             FROM nodes WHERE id = $1 AND deleted_at IS NULL",
         )
         .bind(id)
         .fetch_optional(&self.pool)
@@ -319,6 +333,7 @@ impl Storage for PgStorage {
         Ok(Some(NodeCardRows {
             node: node_ref(&row)?,
             summary: row.try_get("summary")?,
+            statement: thread_statement(&row)?,
             aliases,
             edges,
             docs,
@@ -585,6 +600,10 @@ impl Storage for PgStorage {
 
     async fn timeline_choices(&self, node: Option<Uuid>) -> Result<Vec<NodeRef>, StorageError> {
         timeline::choices(&self.pool, node).await
+    }
+
+    async fn thread_statements(&self, node: Uuid) -> Result<Vec<LoggedChange>, StorageError> {
+        detail::thread_statements(&self.pool, node).await
     }
 
     async fn node_history(

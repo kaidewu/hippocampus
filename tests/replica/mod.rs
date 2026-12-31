@@ -127,7 +127,7 @@ const DUMP: [(&str, &str); 16] = [
     (
         "nodes",
         "SELECT quote(id) || quote(handle) || quote(type) || quote(name) || quote(name_norm) \
-         || quote(summary) || quote(created_at) || (deleted_at IS NOT NULL) FROM nodes ORDER BY id",
+         || quote(summary) || quote(thread_status) || quote(thread_stated_at) || quote(created_at) || (deleted_at IS NOT NULL) FROM nodes ORDER BY id",
     ),
     (
         "node_aliases",

@@ -557,6 +557,7 @@ async fn group_changes_returns_node_and_incident_edge_changes_in_seq_order() {
             set: NodeFields {
                 name: None,
                 summary: Some("s".into()),
+                status: None,
             },
         },
     );

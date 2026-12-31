@@ -35,6 +35,8 @@ describe("HistoryList", () => {
       entry({ kind: "link_note_set", note: "since school" }),
       entry({ kind: "original_set", field: "summary", lang: "es" }),
       entry({ kind: "attachment_added" }),
+      entry({ kind: "closed" }),
+      entry({ kind: "reopened" }),
     ]);
     const rows = items();
     expect(rows[0]).toContain("Created as Alder (Person), dated 2025-03-14");
@@ -49,7 +51,9 @@ describe("HistoryList", () => {
     expect(rows[8]).toContain("Link note set: since school");
     expect(rows[9]).toContain("Original summary recorded (Spanish)");
     expect(rows[10]).toContain("Attachment added");
-    expect(document.querySelectorAll("time[datetime]")).toHaveLength(11);
+    expect(rows[11]).toContain("Closed");
+    expect(rows[12]).toContain("Reopened");
+    expect(document.querySelectorAll("time[datetime]")).toHaveLength(13);
     expect(screen.getByRole("link", { name: "2026-03-14 Journal" })).toHaveAttribute("href", "/docs/x4b8tq");
   });
 
@@ -70,6 +74,18 @@ describe("HistoryList", () => {
     expect(rows[0]).toContain("From a merged duplicate");
     expect(rows[1]).not.toContain("merged duplicate");
     expect(rows[0]).toContain("Cloud");
+  });
+
+  it("lists closing and reopening with date and device", async () => {
+    await mount([entry({ kind: "reopened" }), entry({ kind: "closed" }, { merged: true })]);
+    const [reopened, closed] = screen.getAllByRole("listitem");
+    for (const [row, sentence] of [[reopened!, "Reopened"], [closed!, "Closed"]] as const) {
+      expect(row.querySelector(".history-text")?.textContent).toBe(sentence);
+      expect(row.querySelector("time")).toHaveAttribute("datetime", new Date(AT).toISOString());
+      expect(row).toHaveTextContent("Cloud");
+    }
+    expect(closed).toHaveTextContent("From a merged duplicate");
+    expect(reopened).not.toHaveTextContent("merged duplicate");
   });
 
   it("renders untrusted text as text", async () => {

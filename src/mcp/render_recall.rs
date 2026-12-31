@@ -56,8 +56,16 @@ fn listed(items: &[String], max: usize) -> String {
     parts.join(", ")
 }
 
+fn node_head(n: &RecallNode) -> String {
+    let mut head = format!("{} {} [{}]", n.handle, n.name, n.node_type);
+    if let Some(day) = &n.closed_on {
+        head.push_str(&format!(" closed {day}"));
+    }
+    head
+}
+
 fn node_line(n: &RecallNode) -> String {
-    let mut line = format!("{} {} [{}]", n.handle, n.name, n.node_type);
+    let mut line = node_head(n);
     if !n.aliases.is_empty() {
         line.push_str(&format!(
             " aka {}",
@@ -72,7 +80,7 @@ fn node_line(n: &RecallNode) -> String {
 }
 
 fn node_more_line(n: &RecallNode) -> String {
-    let mut line = format!("{} {} [{}]", n.handle, n.name, n.node_type);
+    let mut line = node_head(n);
     if let Some(s) = &n.summary {
         line.push_str(&format!(": {}", clip(s, MORE_SUMMARY_CHARS)));
     }
@@ -503,6 +511,7 @@ mod tests {
             node_type: NodeType::Person,
             aliases: vec![],
             summary: summary.map(str::to_owned),
+            closed_on: None,
         }
     }
 
@@ -776,6 +785,52 @@ n:eeeeee Studio [Person]: {short}
         d.node_names.clear();
         d.text = "Short\nentry.".to_owned();
         assert_eq!(doc_more_line(&d), "d:bbbbbb 2026-08-02 · Short entry.\n");
+    }
+
+    #[test]
+    fn closed_thread_is_marked_in_both_tiers() {
+        let mut thread = node("n:aaaaaa", "Fix the shed roof", Some("It leaks."));
+        thread.node_type = NodeType::OpenThread;
+        thread.aliases = vec!["roof".to_owned()];
+        assert_eq!(
+            node_line(&thread),
+            "n:aaaaaa Fix the shed roof [OpenThread] aka roof: It leaks.\n"
+        );
+        assert_eq!(
+            node_more_line(&thread),
+            "n:aaaaaa Fix the shed roof [OpenThread]: It leaks.\n"
+        );
+        thread.closed_on = Some("2026-12-31".to_owned());
+        assert_eq!(
+            node_line(&thread),
+            "n:aaaaaa Fix the shed roof [OpenThread] closed 2026-12-31 aka roof: It leaks.\n"
+        );
+        assert_eq!(
+            node_more_line(&thread),
+            "n:aaaaaa Fix the shed roof [OpenThread] closed 2026-12-31: It leaks.\n"
+        );
+    }
+
+    #[test]
+    fn closed_marks_count_against_every_budget() {
+        let mut out = output(2_000);
+        out.nodes = (0..60)
+            .map(|i| RecallNode {
+                node_type: NodeType::OpenThread,
+                closed_on: Some("2026-12-31".to_owned()),
+                ..long_named(i)
+            })
+            .collect();
+        out.forced_nodes = 10;
+        out.docs = long_docs(6);
+        for max in [2_000, 20_000, 48_000] {
+            out.max_chars = max;
+            let got = recall_text(&out);
+            assert!(chars(&got) <= max as usize, "{max}: {}", chars(&got));
+            if max > 2_000 {
+                assert!(got.contains("[OpenThread] closed 2026-12-31"), "{max}");
+            }
+        }
     }
 
     #[test]

@@ -63,8 +63,8 @@ pub use merge::{
 };
 pub use migrate::{BlobFiles, EntityCount, MigrationReport, ReasonCount, WrittenCounts};
 pub use persona::{
-    BriefOutput, BriefSection, BriefSelf, BriefTerm, LivingPersona, LivingSection, PersonaOutcome,
-    PersonaPage, UpdatePersonaInput,
+    BriefOutput, BriefSection, BriefSelf, BriefTerm, BriefThread, LivingPersona, LivingSection,
+    PersonaOutcome, PersonaPage, UpdatePersonaInput,
 };
 pub use profile::{PROFILE_V, ProfileResponse, ProfileView, ProfileWrite};
 pub use read::{

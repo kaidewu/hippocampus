@@ -36,6 +36,7 @@ pub enum ErrorCode {
     Unsupported,
     SameNode,
     NotMergeable,
+    UnknownThread,
 }
 
 impl ErrorCode {
@@ -68,6 +69,7 @@ impl ErrorCode {
             ErrorCode::NotForgettable => "not_forgettable",
             ErrorCode::Changed => "changed",
             ErrorCode::Unsupported => "unsupported",
+            ErrorCode::UnknownThread => "unknown_thread",
         }
     }
 }

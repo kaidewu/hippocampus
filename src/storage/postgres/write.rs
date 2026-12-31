@@ -5,9 +5,11 @@ use async_trait::async_trait;
 use sqlx::{Postgres, Transaction};
 use uuid::Uuid;
 
-use super::{NODES_BY_PREFIX, apply, node_ref, persona, prefix_range};
+use super::{NODES_BY_PREFIX, apply, node_ref, persona, prefix_range, thread_statement};
 use crate::domain::change::NodeMerge;
-use crate::domain::{ChangeRecord, NodeType, PersonaSection, Stamp, StampField, StampRule};
+use crate::domain::{
+    ChangeRecord, NodeType, PersonaSection, Stamp, StampField, StampRule, ThreadStatement,
+};
 use crate::storage::{
     EdgeOrigin, MemberRow, NewAttachment, NewBlob, NewConversation, NewDocument, NewEdge, NewNode,
     NewOriginal, NodeKey, NodeRef, PersonaRow, StorageError, TableCounts, WriteTx,
@@ -142,6 +144,34 @@ impl WriteTx for PgWriteTx {
             .bind(at_ms)
             .execute(&mut *self.tx)
             .await?;
+        Ok(())
+    }
+
+    async fn thread_statement(
+        &mut self,
+        id: Uuid,
+    ) -> Result<Option<ThreadStatement>, StorageError> {
+        let row = sqlx::query("SELECT thread_status, thread_stated_at FROM nodes WHERE id = $1")
+            .bind(id)
+            .fetch_optional(&mut *self.tx)
+            .await?;
+        Ok(row.as_ref().map(thread_statement).transpose()?.flatten())
+    }
+
+    async fn set_thread_statement(
+        &mut self,
+        id: Uuid,
+        statement: ThreadStatement,
+    ) -> Result<(), StorageError> {
+        sqlx::query(
+            "UPDATE nodes SET thread_status = $2, thread_stated_at = $3, updated_at = $3 \
+             WHERE id = $1",
+        )
+        .bind(id)
+        .bind(statement.status.as_str())
+        .bind(statement.at_ms)
+        .execute(&mut *self.tx)
+        .await?;
         Ok(())
     }
 

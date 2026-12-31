@@ -123,7 +123,11 @@ function Header({ node, titleRef }: { node: NodeDetail; titleRef: RefObject<HTML
     <>
       <header className="article-entry">
         <h1 id="article-title" tabIndex={-1} ref={titleRef}>{node.name}</h1>
-        <p className="article-kind">{typeLabel(node.node_type)} <span className="article-handle">{node.handle}</span></p>
+        <p className="article-kind">
+          <span>{typeLabel(node.node_type)}</span>
+          {node.closed_on && <> · <span className="article-state">Closed <time dateTime={node.closed_on}>{node.closed_on}</time></span></>}{" "}
+          <span className="article-handle">{node.handle}</span>
+        </p>
       </header>
       {node.redirected_from && <p role="status" className="notice">{node.redirected_from} was merged into this entity.</p>}
       <Summary node={node} />

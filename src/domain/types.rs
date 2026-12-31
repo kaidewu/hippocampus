@@ -123,6 +123,35 @@ closed_enum!(DocKind { Reflection = "reflection", Journal = "journal", Analysis 
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
+pub enum ThreadStatus {
+    Open,
+    Closed,
+}
+
+closed_enum!(ThreadStatus { Open = "open", Closed = "closed" });
+
+/// The user's last statement about an open thread.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ThreadStatement {
+    pub status: ThreadStatus,
+    pub at_ms: i64,
+}
+
+impl ThreadStatement {
+    /// UTC date, only for a closed thread.
+    pub fn closed_on(&self) -> Option<String> {
+        (self.status == ThreadStatus::Closed).then(|| utc_day(self.at_ms))
+    }
+}
+
+/// UTC `YYYY-MM-DD`, or `?` when out of range.
+pub fn utc_day(at_ms: i64) -> String {
+    chrono::DateTime::from_timestamp_millis(at_ms)
+        .map_or_else(|| "?".to_owned(), |t| t.date_naive().to_string())
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum Author {
     User,
     Agent,
@@ -381,5 +410,16 @@ mod tests {
                 ErrorCode::InvalidValue
             );
         }
+    }
+
+    #[test]
+    fn closed_on_only_for_a_closed_thread() {
+        let at = |status, at_ms| ThreadStatement { status, at_ms }.closed_on();
+        assert_eq!(at(ThreadStatus::Open, 0), None);
+        assert_eq!(
+            at(ThreadStatus::Closed, 86_399_999),
+            Some("1970-01-01".to_owned())
+        );
+        assert_eq!(at(ThreadStatus::Closed, i64::MAX), Some("?".to_owned()));
     }
 }

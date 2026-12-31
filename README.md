@@ -213,10 +213,10 @@ Run `hippocampus --help` for details.
 
 | Tool | What it does |
 |---|---|
-| `brief()` | Compact overview of the user to start a session |
-| `recall(query, focus?, max_chars)` | Hybrid search over memory: the best matches in detail and further ones as one line each under `## more`, within a character budget (default 20k). A `## more` line is partial; open it with `read` |
+| `brief()` | Compact overview of the user to start a session, with the open threads, newest news first. Over the 20k limit the oldest threads are dropped first and counted |
+| `recall(query, focus?, max_chars)` | Hybrid search over memory: the best matches in detail and further ones as one line each under `## more`, within a character budget (default 20k). A `## more` line is partial; open it with `read`. A resolved thread is marked `closed <date>` |
 | `read(handle, offset?)` | Read a node or document by short handle (e.g. `n:7kq2m9`, `d:x4b8tq`). Long node cards come in pages of up to 10,000 characters and documents in pages of 20,000; continue with `offset` |
-| `remember{…}` | Atomically store a document with its entities and links |
+| `remember{…}` | Atomically store a document with its entities and links. An existing `OpenThread` entity takes `status` `open` or `closed`, only with the user's own words (`text`, `author: "user"`) |
 | `update_persona(section, content, base_rev)` | Edit a persona section with optimistic concurrency |
 
 There is no server-side LLM. Write quality comes from validation, length caps, duplicate
@@ -239,6 +239,7 @@ If the embedding model is not installed, recall falls back to full-text search o
 - Synced entities: nodes, aliases, edges, documents, node–document links, persona, conversations, originals, redirects, attachments.
 - Derived, local-only: FTS tables, embeddings, the in-memory recall index.
 - Node types (closed set): Self, Person, Place, Event, Theme, Emotion, Goal, OpenThread, Value, Term, Routine, Health, Item, Brand.
+- An `OpenThread` is open until the user says it is resolved. It keeps the state and the time of the user's last statement; `read` shows `closed <date>`. Closing or reopening keeps its name, summary, aliases, links and documents, and syncs to every device.
 - IDs are UUIDv7 (edges and documents use deterministic UUIDv5); agents see short git-style handles.
 - Structured fields are in Spanish; aliases in both languages; documents are kept verbatim with their language.
 

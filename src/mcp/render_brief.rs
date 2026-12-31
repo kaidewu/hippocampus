@@ -1,9 +1,10 @@
 use super::render_recall::{AKA_CHARS, SUMMARY_CHARS, clip, len};
 use crate::domain::PersonaSection;
-use crate::schemas::{BriefOutput, BriefSelf, BriefTerm};
+use crate::schemas::{BriefOutput, BriefSelf, BriefTerm, BriefThread};
 
 pub const BRIEF_CAP: usize = 20_000;
 const NAME_CHARS: usize = 200;
+const THREAD_SUMMARY_CHARS: usize = 150;
 const CUT_ORDER: [PersonaSection; 6] = [
     PersonaSection::TastesLikes,
     PersonaSection::IdeologyValues,
@@ -72,6 +73,41 @@ fn footer(dropped: usize) -> String {
     format!("+{dropped} terms not shown (over 20k) → recall(\"<expression>\")\n")
 }
 
+fn thread_line(t: &BriefThread) -> String {
+    let tail = match t.summary.as_deref().filter(|s| !s.is_empty()) {
+        Some(s) => format!(": {}", clip(s, THREAD_SUMMARY_CHARS)),
+        None => String::new(),
+    };
+    format!(
+        "{} {} · {}{tail}\n",
+        t.handle,
+        clip(&t.name, NAME_CHARS),
+        t.last_news
+    )
+}
+
+fn thread_footer(dropped: usize) -> String {
+    format!("+{dropped} threads not shown (over 20k) → recall(\"<topic>\")\n")
+}
+
+/// How many leading lines fit beside `rest`, leaving room for the footer of the others.
+fn fit(lines: &[String], rest: usize, footer: fn(usize) -> String) -> usize {
+    let mut kept = lines.len();
+    let mut total = rest + lines.iter().map(|l| len(l)).sum::<usize>();
+    let reserve = |dropped: usize| {
+        if dropped == 0 {
+            0
+        } else {
+            len(&footer(dropped))
+        }
+    };
+    while kept > 0 && total + reserve(lines.len() - kept) > BRIEF_CAP {
+        kept -= 1;
+        total -= len(&lines[kept]);
+    }
+    kept
+}
+
 fn slots(out: &BriefOutput) -> Vec<Slot> {
     let mut v = vec![
         Slot::plain(format!(
@@ -98,23 +134,36 @@ fn slots(out: &BriefOutput) -> Vec<Slot> {
             s.content.as_deref(),
         ));
     }
-    let empty = if out.terms.is_empty() {
-        "(empty)\n"
-    } else {
-        ""
-    };
-    v.push(Slot::plain(format!(
-        "## lexicon ({})\n{empty}",
-        out.terms.len()
-    )));
+    v.push(list_head("open threads", out.threads.len()));
+    v.push(list_head("lexicon", out.terms.len()));
     v
+}
+
+fn list_head(title: &str, count: usize) -> Slot {
+    let empty = if count == 0 { "(empty)\n" } else { "" };
+    Slot::plain(format!("## {title} ({count})\n{empty}"))
 }
 
 pub fn brief_text(out: &BriefOutput) -> String {
     let mut slots = slots(out);
     let lines: Vec<String> = out.terms.iter().map(term_line).collect();
-    let mut total: usize = slots.iter().map(|s| len(&s.text)).sum::<usize>()
-        + lines.iter().map(|l| len(l)).sum::<usize>();
+    let terms_len: usize = lines.iter().map(|l| len(l)).sum();
+    let slots_len = |slots: &[Slot]| slots.iter().map(|s| len(&s.text)).sum::<usize>();
+
+    // Threads give way first; the slot before the lexicon is theirs.
+    let threads: Vec<String> = out.threads.iter().map(thread_line).collect();
+    let shown = fit(&threads, slots_len(&slots) + terms_len, thread_footer);
+    let at = slots.len() - 2;
+    slots[at]
+        .text
+        .extend(threads[..shown].iter().map(String::as_str));
+    if shown < threads.len() {
+        slots[at]
+            .text
+            .push_str(&thread_footer(threads.len() - shown));
+    }
+
+    let mut total = slots_len(&slots) + terms_len;
     for key in CUT_ORDER {
         if total <= BRIEF_CAP {
             break;
@@ -127,18 +176,7 @@ pub fn brief_text(out: &BriefOutput) -> String {
             slot.text = omitted;
         }
     }
-    let mut kept = lines.len();
-    let reserve = |dropped: usize| {
-        if dropped == 0 {
-            0
-        } else {
-            len(&footer(dropped))
-        }
-    };
-    while kept > 0 && total + reserve(lines.len() - kept) > BRIEF_CAP {
-        kept -= 1;
-        total -= len(&lines[kept]);
-    }
+    let kept = fit(&lines, slots_len(&slots), footer);
     let mut text: String = slots.iter().map(|s| s.text.as_str()).collect();
     text.extend(lines[..kept].iter().map(String::as_str));
     if kept < lines.len() {
@@ -182,12 +220,36 @@ mod tests {
         }
     }
 
+    fn thread(handle: &str, name: &str, day: &str, summary: Option<&str>) -> BriefThread {
+        BriefThread {
+            handle: handle.into(),
+            name: name.into(),
+            last_news: day.into(),
+            summary: summary.map(str::to_owned),
+        }
+    }
+
+    fn long_threads(n: usize) -> Vec<BriefThread> {
+        (0..n)
+            .map(|i| {
+                let summary = "s".repeat(150);
+                thread(
+                    "n:abc123",
+                    &format!("H{i:03}"),
+                    "2026-01-01",
+                    Some(&summary),
+                )
+            })
+            .collect()
+    }
+
     fn empty() -> BriefOutput {
         BriefOutput {
             profile: None,
             self_node: None,
             sections: sections([None; 5]),
             terms: vec![],
+            threads: vec![],
             nodes: 0,
             docs: 0,
         }
@@ -206,6 +268,7 @@ mod tests {
 ## tastes_likes · rev 1765120000000.00001\n(empty)\n\
 ## dislikes_boundaries · rev 1765120000000.00000\n(empty)\n\
 ## communication_patterns · rev 1765121111111.00002\n(empty)\n\
+## open threads (0)\n(empty)\n\
 ## lexicon (0)\n(empty)\n";
         assert_eq!(brief_text(&empty()), want);
     }
@@ -231,6 +294,15 @@ mod tests {
                 term("Sobremesa", &[], Some("Lingering at the table.")),
                 term("Bare", &[], None),
             ],
+            threads: vec![
+                thread(
+                    "n:7kq2m9",
+                    "Fix the shed roof",
+                    "2026-12-20",
+                    Some("The roof\nleaks."),
+                ),
+                thread("n:x4b8tq", "Call the invented choir", "2026-09-01", None),
+            ],
             nodes: 220,
             docs: 503,
         };
@@ -242,6 +314,9 @@ mod tests {
 ## tastes_likes · rev 1765120000000.00001\nLikes tea.\n\
 ## dislikes_boundaries · rev 1765120000000.00000\nNo diet advice.\n\
 ## communication_patterns · rev 1765121111111.00002\nShort answers.\n\
+## open threads (2)\n\
+n:7kq2m9 Fix the shed roof · 2026-12-20: The roof leaks.\n\
+n:x4b8tq Call the invented choir · 2026-09-01\n\
 ## lexicon (3)\n\
 \"diptongo\", \"dipto\" → Deep talk: A long chat.\n\
 Sobremesa: Lingering at the table.\n\
@@ -340,6 +415,73 @@ Bare\n";
     }
 
     #[test]
+    fn thread_summary_is_capped() {
+        let line = thread_line(&thread(
+            "n:abc123",
+            "Roof",
+            "2026-01-01",
+            Some(&"é".repeat(151)),
+        ));
+        let want = format!("n:abc123 Roof · 2026-01-01: {}…\n", "é".repeat(149));
+        assert_eq!(line, want);
+    }
+
+    /// Sections and terms of exactly `total` chars once three long threads are added.
+    fn padded(total: usize) -> BriefOutput {
+        let mut out = sized(1, [1_000; 5]);
+        out.terms = vec![term("Sobremesa", &[], Some("Lingering."))];
+        out.threads = long_threads(3);
+        let base = chars(&brief_text(&out));
+        out.profile = Some("p".repeat(1 + total - base));
+        out
+    }
+
+    #[test]
+    fn threads_drop_first_from_the_oldest_at_the_cap() {
+        let exact = brief_text(&padded(BRIEF_CAP));
+        assert_eq!(chars(&exact), BRIEF_CAP);
+        assert!(!exact.contains("not shown"));
+
+        let mut out = padded(BRIEF_CAP);
+        out.profile.as_mut().unwrap().push('p');
+        let over = brief_text(&out);
+        assert!(chars(&over) <= BRIEF_CAP);
+        assert!(omitted_keys(&over).is_empty());
+        assert!(over.contains("## open threads (3)\n"));
+        assert!(over.contains(" H001 · ") && !over.contains(" H002 · "));
+        assert!(over.contains(
+            "+1 threads not shown (over 20k) → recall(\"<topic>\")\n## lexicon (1)\n\
+             Sobremesa: Lingering.\n"
+        ));
+    }
+
+    #[test]
+    fn a_short_last_thread_leaves_only_cap_and_count() {
+        let mut out = padded(BRIEF_CAP);
+        out.threads
+            .push(thread("n:abc123", "Z", "2025-01-01", None));
+        let text = brief_text(&out);
+        assert!(chars(&text) <= BRIEF_CAP);
+        let shown = text.lines().filter(|l| l.starts_with("n:abc123 ")).count();
+        assert!(text.contains(&format!("+{} threads not shown", 4 - shown)));
+        assert!(omitted_keys(&text).is_empty());
+    }
+
+    #[test]
+    fn all_threads_go_before_sections_then_terms() {
+        let mut out = sized(100, [4_000; 5]);
+        out.threads = long_threads(5);
+        out.terms = (0..80)
+            .map(|i| term(&format!("T{i:03}"), &[], Some(&"s".repeat(400))))
+            .collect();
+        let text = brief_text(&out);
+        assert!(chars(&text) <= BRIEF_CAP);
+        assert!(text.contains("## open threads (5)\n+5 threads not shown"));
+        assert_eq!(omitted_keys(&text).len(), 6);
+        assert!(text.contains("terms not shown"));
+    }
+
+    #[test]
     fn cap_counts_chars_not_bytes() {
         let mut out = empty();
         out.sections[0].content = Some("é".repeat(1_450));
@@ -403,6 +545,14 @@ Bare\n";
                 summary: Some(r.text(2_000)).filter(|s| !s.is_empty()),
             })
             .collect();
+        out.threads = (0..r.upto(200))
+            .map(|i| BriefThread {
+                handle: "n:abc123".into(),
+                name: format!("H{i:04}{}", r.text(10)),
+                last_news: "2026-01-01".into(),
+                summary: Some(r.text(300)).filter(|s| !s.is_empty()),
+            })
+            .collect();
         out
     }
 
@@ -414,9 +564,11 @@ Bare\n";
             let text = brief_text(&out);
             assert!(chars(&text) <= BRIEF_CAP, "case {case}: {}", chars(&text));
 
-            let uncut: String = slots(&out)
-                .iter()
-                .map(|s| s.text.clone())
+            let mut parts: Vec<String> = slots(&out).into_iter().map(|s| s.text).collect();
+            let lexicon_at = parts.len() - 1;
+            parts.splice(lexicon_at..lexicon_at, out.threads.iter().map(thread_line));
+            let uncut: String = parts
+                .into_iter()
                 .chain(out.terms.iter().map(term_line))
                 .collect();
             if chars(&uncut) <= BRIEF_CAP {
@@ -438,6 +590,29 @@ Bare\n";
             }
 
             let lex = text.find("## lexicon (").unwrap();
+            let start = text.find("## open threads (").unwrap();
+            let section: Vec<&str> = text[start..lex].split_inclusive('\n').collect();
+            assert_eq!(
+                section[0],
+                format!("## open threads ({})\n", out.threads.len())
+            );
+            let lines: Vec<&str> = section[1..]
+                .iter()
+                .copied()
+                .filter(|l| l.starts_with("n:abc123 "))
+                .collect();
+            for (line, t) in lines.iter().zip(&out.threads) {
+                assert_eq!(*line, thread_line(t), "case {case}");
+            }
+            let hidden = out.threads.len() - lines.len();
+            if hidden > 0 {
+                assert_eq!(
+                    section.last().copied(),
+                    Some(thread_footer(hidden).as_str())
+                );
+            }
+            let cut = !omitted_keys(&text).is_empty() || text.contains(" terms not shown");
+            assert!(!cut || lines.is_empty(), "case {case}");
             let tail: Vec<&str> = text[lex..].split_inclusive('\n').skip(1).collect();
             let shown: Vec<&str> = tail
                 .iter()

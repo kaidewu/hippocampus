@@ -85,7 +85,11 @@ fn edge_line(e: &CardEdge) -> String {
 }
 
 fn card_entries(c: &NodeCard) -> Vec<String> {
-    let mut entries = vec![format!("{} {} [{}]", c.handle, c.name, c.node_type)];
+    let mut head = format!("{} {} [{}]", c.handle, c.name, c.node_type);
+    if let Some(date) = &c.closed_on {
+        head = format!("{head} closed {date}");
+    }
+    let mut entries = vec![head];
     if !c.aliases.is_empty() {
         entries.push(format!("aka: {}", c.aliases.join(", ")));
     }
@@ -248,6 +252,7 @@ mod tests {
             node_type: NodeType::Theme,
             aliases: vec!["Hubby".into()],
             summary: Some("Made up for tests.".into()),
+            closed_on: None,
             edges: (0..links)
                 .map(|i| edge(i, "a made up note ".repeat(3)))
                 .collect(),
@@ -260,6 +265,21 @@ mod tests {
                 })
                 .collect(),
         }
+    }
+
+    #[test]
+    fn closed_date_marks_only_the_first_line() {
+        let open = card(0, 0);
+        let mut closed = open.clone();
+        closed.closed_on = Some("2026-12-31".into());
+        assert_eq!(
+            node_card(&open, 0).unwrap(),
+            "n:hub000 Invented Hub [Theme]\naka: Hubby\nsummary: Made up for tests."
+        );
+        assert_eq!(
+            node_card(&closed, 0).unwrap(),
+            "n:hub000 Invented Hub [Theme] closed 2026-12-31\naka: Hubby\nsummary: Made up for tests."
+        );
     }
 
     fn edge(i: usize, note: String) -> CardEdge {

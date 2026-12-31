@@ -90,6 +90,115 @@ async fn errors_are_is_error_results() {
     assert!(text.contains("entities[0].type: unknown_type"), "{text}");
 }
 
+#[tokio::test]
+async fn closing_a_thread_marks_its_card() {
+    let dir = TempDir::new().unwrap();
+    let svc = spawn_service(dir.path()).await;
+    let client = mcp_client(svc.addr, "alpha").await;
+    let thread =
+        json!({"type": "OpenThread", "name": "Fix the invented shed roof", "status": "closed"});
+    let early = call(
+        &client,
+        "remember",
+        json!({"text": "It is fixed.", "author": "user", "entities": [thread]}),
+    )
+    .await;
+    assert_eq!(early.is_error, Some(true));
+    assert!(text_of(&early).contains("entities[0].status: unknown_thread"));
+
+    let line = text_of(
+        &call(
+            &client,
+            "remember",
+            json!({"text": "The roof leaks.", "entities": [{"type": "OpenThread", "name": "Fix the invented shed roof"}]}),
+        )
+        .await,
+    );
+    let node = handle_after(&line, "nodes ");
+    let closed = call(
+        &client,
+        "remember",
+        json!({"text": "It is fixed.", "author": "user", "entities": [thread]}),
+    )
+    .await;
+    assert_eq!(closed.is_error, Some(false), "{}", text_of(&closed));
+    let card = text_of(&call(&client, "read", json!({"handle": node})).await);
+    let first = card.lines().next().unwrap();
+    assert!(first.contains("[OpenThread] closed "), "{card}");
+
+    let tools = client.list_all_tools().await.unwrap();
+    assert_eq!(tools.len(), 5);
+    let remember = tools.iter().find(|t| t.name == "remember").unwrap();
+    let desc = remember.description.as_deref().unwrap();
+    assert!(desc.contains("Only the user's own statement closes a thread"));
+}
+
+#[tokio::test]
+async fn closed_thread_leaves_brief_is_marked_in_recall_and_returns() {
+    let dir = TempDir::new().unwrap();
+    let svc = spawn_service(dir.path()).await;
+    let client = mcp_client(svc.addr, "threads").await;
+    let long = |word: &str| format!("{word} {}", "filler ".repeat(55));
+    let thread = json!({"type": "OpenThread", "name": "Fix the invented shed roof", "summary": long("kilnmarker")});
+    let mut entities = vec![
+        thread,
+        json!({"type": "OpenThread", "name": "Call the invented choir"}),
+    ];
+    for i in 0..5 {
+        entities.push(json!({"type": "Theme", "name": format!("Kilnmarker topic {i}"), "summary": long("kilnmarker kilnmarker")}));
+    }
+    let text = "Two things are pending.";
+    let made = call(
+        &client,
+        "remember",
+        json!({"text": text, "entities": entities}),
+    )
+    .await;
+    assert_eq!(made.is_error, Some(false), "{}", text_of(&made));
+    let brief = text_of(&call(&client, "brief", json!({})).await);
+    assert!(brief.contains("## open threads (2)"), "{brief}");
+    assert!(brief.contains("Fix the invented shed roof"), "{brief}");
+
+    let state = |status: &str, text: &str| {
+        json!({"text": text, "author": "user", "entities": [
+            {"type": "OpenThread", "name": "Fix the invented shed roof", "status": status}
+        ]})
+    };
+    let closed = call(&client, "remember", state("closed", "The roof is fixed.")).await;
+    assert_eq!(closed.is_error, Some(false), "{}", text_of(&closed));
+    let brief = text_of(&call(&client, "brief", json!({})).await);
+    assert!(brief.contains("## open threads (1)"), "{brief}");
+    assert!(!brief.contains("Fix the invented shed roof"), "{brief}");
+
+    let by_name = json!({"query": "Fix the invented shed roof"});
+    let detail = text_of(&call(&client, "recall", by_name.clone()).await);
+    let line = |out: &str| {
+        out.lines()
+            .find(|l| l.contains("Fix the invented shed roof [OpenThread]"))
+            .map(str::to_owned)
+            .expect(out)
+    };
+    assert!(line(&detail).contains("[OpenThread] closed "), "{detail}");
+    let broad = text_of(
+        &call(
+            &client,
+            "recall",
+            json!({"query": "kilnmarker", "max_chars": 2000}),
+        )
+        .await,
+    );
+    let (_, more) = broad.split_once("## more\n").expect(&broad);
+    assert!(line(more).contains("[OpenThread] closed "), "{broad}");
+
+    let reopened = call(&client, "remember", state("open", "The roof leaks again.")).await;
+    assert_eq!(reopened.is_error, Some(false), "{}", text_of(&reopened));
+    let brief = text_of(&call(&client, "brief", json!({})).await);
+    assert!(brief.contains("## open threads (2)"), "{brief}");
+    assert!(brief.contains("Fix the invented shed roof"), "{brief}");
+    let detail = text_of(&call(&client, "recall", by_name).await);
+    assert!(!line(&detail).contains("closed"), "{detail}");
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn concurrent_clients_share_one_new_entity() {
     let dir = TempDir::new().unwrap();
@@ -285,11 +394,27 @@ async fn instructions_and_descriptions_fit_claude_code() {
     .await;
     let served = client.peer_info().unwrap().instructions.clone();
     assert_eq!(served.as_deref(), Some(INSTRUCTIONS));
-    assert_eq!(INSTRUCTIONS.chars().count(), 1_333);
-    assert!(INSTRUCTIONS.chars().count() < 1_500);
-    for tool in client.list_all_tools().await.unwrap() {
-        let desc = tool.description.expect("description");
+    assert_eq!(INSTRUCTIONS.chars().count(), 1_820);
+    assert!(INSTRUCTIONS.chars().count() < 2_048);
+    let tools = client.list_all_tools().await.unwrap();
+    for tool in &tools {
+        let desc = tool.description.as_ref().expect("description");
         assert!(desc.chars().count() < 4_096, "{}", tool.name);
+    }
+    let brief = tools.iter().find(|t| t.name == "brief").unwrap();
+    let brief = brief.description.as_deref().unwrap();
+    for rule in [
+        "Open threads are context",
+        "relates to the conversation",
+        "one follow-up question per session",
+        "60 days",
+        "review them all",
+        "on that thread",
+        "`status`",
+        "still open",
+    ] {
+        assert!(INSTRUCTIONS.contains(rule), "{rule}");
+        assert!(brief.contains(rule), "{rule}");
     }
 }
 

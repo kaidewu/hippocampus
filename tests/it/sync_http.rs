@@ -36,6 +36,7 @@ fn summary(n: u128, node_n: u128, device: &str, text: &str) -> WireChange {
         set: NodeFields {
             name: None,
             summary: Some(text.to_owned()),
+            status: None,
         },
     };
     let change = Change::NodeUpdate(uid(1_000 + node_n), payload);

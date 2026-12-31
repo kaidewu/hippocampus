@@ -3,6 +3,7 @@ use crate::replica;
 
 use common::engines::PgEngine;
 use common::{TestCloud, cloud_link, device_token, ms_timing, spawn_cloud_on, sync_service_with};
+use hippocampus::domain::ThreadStatus;
 use hippocampus::schemas::{LocalizeEdit, LocalizeField};
 use hippocampus::services::SyncService;
 use hippocampus::storage::Storage;
@@ -139,5 +140,42 @@ async fn rename_reaches_pg_cloud_and_other_device() {
     assert!(cards_cloud[0].contains("Anxiety"));
     assert_eq!(a.r.dump().await, b.r.dump().await);
     assert_eq!(cards_a, b.view().await.1);
+    cloud.shutdown.cancel();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs HIPPOCAMPUS_TEST_PG_URL"]
+async fn thread_close_reaches_pg_cloud_and_other_device() {
+    let Some(engine) = PgEngine::create().await else {
+        return;
+    };
+    let dir = tempfile::tempdir().unwrap();
+    let cloud = spawn_cloud_on(&engine, dir.path()).await;
+    let a = join(&cloud, "laptop").await;
+    let b = join(&cloud, "phone").await;
+    a.r.remember(json!({
+        "text": "The roof leaks, and now it is fixed.",
+        "entities": [{"type": "OpenThread", "name": "Fix the invented shed roof"}]
+    }))
+    .await;
+    a.cycle().await;
+    b.cycle().await;
+    b.r.remember(json!({
+        "text": "The roof is fixed.", "author": "user",
+        "entities": [{"type": "OpenThread", "name": "Fix the invented shed roof", "status": "closed"}]
+    }))
+    .await;
+    b.cycle().await;
+    a.cycle().await;
+
+    let (ids, cards) = a.view().await;
+    let statement = |storage: Arc<dyn Storage>, id: Uuid| async move {
+        storage.node_card(id).await.unwrap().unwrap().statement
+    };
+    let here = statement(a.r.storage.clone(), ids[0]).await;
+    assert_eq!(here.map(|s| s.status), Some(ThreadStatus::Closed));
+    assert_eq!(statement(b.r.storage.clone(), ids[0]).await, here);
+    assert_eq!(statement(cloud.storage.clone(), ids[0]).await, here);
+    assert_eq!(cards, b.view().await.1);
     cloud.shutdown.cancel();
 }

@@ -148,7 +148,7 @@ async fn device_id_is_stable_across_reopen() {
         .fetch_one(&raw(&path).await)
         .await
         .unwrap();
-    assert_eq!(applied, 10);
+    assert_eq!(applied, 11);
 }
 
 #[tokio::test]

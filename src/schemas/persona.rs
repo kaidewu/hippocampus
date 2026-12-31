@@ -37,11 +37,21 @@ pub struct BriefSelf {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct BriefThread {
+    pub handle: String,
+    pub name: String,
+    pub last_news: String,
+    pub summary: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct BriefOutput {
     pub profile: Option<String>,
     pub self_node: Option<BriefSelf>,
     pub sections: Vec<BriefSection>,
     pub terms: Vec<BriefTerm>,
+    /// Open threads, newest news first.
+    pub threads: Vec<BriefThread>,
     pub nodes: u64,
     pub docs: u64,
 }

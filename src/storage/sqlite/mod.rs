@@ -24,6 +24,7 @@ use super::{
 use crate::domain::handle::{render, shortest_unique_len};
 use crate::domain::{
     Author, DocKind, HandleKind, Hlc, LangTag, NodeType, PersonaSection, RedactTarget,
+    ThreadStatement,
 };
 
 const PREFIX_LIMIT: i64 = 6;
@@ -160,6 +161,18 @@ fn parse_col<T: FromStr>(
     row.try_get::<String, _>(col)?
         .parse()
         .map_err(|_| StorageError::Corrupt(what))
+}
+
+pub(super) fn thread_statement(row: &SqliteRow) -> Result<Option<ThreadStatement>, StorageError> {
+    let Some(status) = row.try_get::<Option<String>, _>("thread_status")? else {
+        return Ok(None);
+    };
+    Ok(Some(ThreadStatement {
+        status: status
+            .parse()
+            .map_err(|_| StorageError::Corrupt("unknown thread status"))?,
+        at_ms: row.try_get("thread_stated_at")?,
+    }))
 }
 
 pub(super) fn node_ref(row: &SqliteRow) -> Result<NodeRef, StorageError> {
@@ -397,7 +410,8 @@ impl Storage for SqliteStorage {
 
     async fn node_card(&self, id: Uuid) -> Result<Option<NodeCardRows>, StorageError> {
         let Some(row) = sqlx::query(
-            "SELECT id, handle, type, name, summary FROM nodes WHERE id = ?1 AND deleted_at IS NULL",
+            "SELECT id, handle, type, name, summary, thread_status, thread_stated_at \
+             FROM nodes WHERE id = ?1 AND deleted_at IS NULL",
         )
         .bind(id)
         .fetch_optional(&self.reader)
@@ -436,6 +450,7 @@ impl Storage for SqliteStorage {
         Ok(Some(NodeCardRows {
             node: node_ref(&row)?,
             summary: row.try_get("summary")?,
+            statement: thread_statement(&row)?,
             aliases,
             edges,
             docs,
@@ -695,6 +710,10 @@ impl Storage for SqliteStorage {
 
     async fn timeline_choices(&self, node: Option<Uuid>) -> Result<Vec<NodeRef>, StorageError> {
         timeline::choices(&self.reader, node).await
+    }
+
+    async fn thread_statements(&self, node: Uuid) -> Result<Vec<LoggedChange>, StorageError> {
+        detail::thread_statements(&self.reader, node).await
     }
 
     async fn node_history(

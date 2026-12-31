@@ -38,6 +38,7 @@ fn summary(cid: u128, id: u128, device: &str, ms: u64, text: &str) -> ChangeReco
         set: NodeFields {
             name: None,
             summary: Some(text.to_owned()),
+            status: None,
         },
     };
     rec(cid, device, ms, 0, Change::NodeUpdate(uid(id), p))
@@ -174,6 +175,7 @@ async fn scalar_lww_by_hlc_then_device() {
                 set: NodeFields {
                     name: None,
                     summary: Some("Remote but old.".to_owned()),
+                    status: None,
                 },
             },
         ),

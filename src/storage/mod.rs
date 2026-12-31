@@ -6,6 +6,7 @@ use uuid::Uuid;
 use crate::domain::{
     AttachmentOwner, Author, ChangeRecord, DocKind, EdgeType, HandleKind, Hlc, LangTag, NodeType,
     OriginalEntity, OriginalField, PersonaSection, RedactTarget, Stamp, StampField, StampRule,
+    ThreadStatement,
 };
 
 pub mod blob;
@@ -217,6 +218,7 @@ pub struct DocLine {
 pub struct NodeCardRows {
     pub node: NodeRef,
     pub summary: Option<String>,
+    pub statement: Option<ThreadStatement>,
     pub aliases: Vec<String>,
     pub edges: Vec<EdgeRow>,
     pub docs: Vec<DocLine>,
@@ -342,11 +344,28 @@ pub struct SelfRow {
     pub summary: Option<String>,
 }
 
+#[derive(Clone, Debug)]
+pub struct DocDate {
+    pub occurred_at: Option<String>,
+    pub created_at: i64,
+}
+
+#[derive(Clone, Debug)]
+pub struct ThreadRow {
+    pub node: NodeRef,
+    pub summary: Option<String>,
+    pub created_at: i64,
+    pub statement: Option<ThreadStatement>,
+    pub docs: Vec<DocDate>,
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct BriefRows {
     pub persona: Vec<PersonaRow>,
     pub self_node: Option<SelfRow>,
     pub terms: Vec<TermRow>,
+    /// Open threads only, unsorted.
+    pub threads: Vec<ThreadRow>,
     pub nodes: u64,
     pub docs: u64,
 }
@@ -699,6 +718,8 @@ pub trait Storage: Send + Sync {
         limit: u32,
     ) -> Result<ListRows<TimelineRow>, StorageError>;
     async fn timeline_choices(&self, node: Option<Uuid>) -> Result<Vec<NodeRef>, StorageError>;
+    /// Every live status record of a node and the nodes merged into it, in no particular order.
+    async fn thread_statements(&self, node: Uuid) -> Result<Vec<LoggedChange>, StorageError>;
     async fn node_history(
         &self,
         node: Uuid,
@@ -740,6 +761,13 @@ pub trait WriteTx: Send {
         name: &str,
         norm: &str,
         at_ms: i64,
+    ) -> Result<(), StorageError>;
+    async fn thread_statement(&mut self, id: Uuid)
+    -> Result<Option<ThreadStatement>, StorageError>;
+    async fn set_thread_statement(
+        &mut self,
+        id: Uuid,
+        statement: ThreadStatement,
     ) -> Result<(), StorageError>;
     async fn set_node_summary(
         &mut self,

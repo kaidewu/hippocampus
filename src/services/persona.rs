@@ -1,3 +1,4 @@
+use std::cmp::Reverse;
 use std::time::Instant;
 
 use super::library::LibraryService;
@@ -7,13 +8,15 @@ use super::remember::Issues;
 use crate::domain::change::{PAYLOAD_V, PersonaSet};
 use crate::domain::validate::check_persona;
 use crate::domain::{
-    Change, ErrorCode, HandleKind, Hlc, Issue, PersonaSection, normalize_text, persona_id,
+    Change, ErrorCode, HandleKind, Hlc, Issue, PersonaSection, fold, normalize_text, persona_id,
+    utc_day,
 };
+use crate::recall::index::doc_date_ms;
 use crate::schemas::{
-    BriefOutput, BriefSection, BriefSelf, BriefTerm, LivingPersona, LivingSection, PROFILE_V,
-    PersonaOutcome, ProfileResponse, ProfileView, ProfileWrite, UpdatePersonaInput,
+    BriefOutput, BriefSection, BriefSelf, BriefTerm, BriefThread, LivingPersona, LivingSection,
+    PROFILE_V, PersonaOutcome, ProfileResponse, ProfileView, ProfileWrite, UpdatePersonaInput,
 };
-use crate::storage::{PersonaRow, PersonaVersion, StorageError};
+use crate::storage::{PersonaRow, PersonaVersion, StorageError, ThreadRow};
 
 const SECTION_NAMES: &str =
     "identity, ideology_values, tastes_likes, dislikes_boundaries, communication_patterns";
@@ -63,6 +66,28 @@ pub(crate) fn lost(versions: Vec<PersonaVersion>, winner: Hlc) -> Vec<PersonaVer
         .into_iter()
         .filter(|v| !chain.contains(&v.rev))
         .collect()
+}
+
+/// A date told ahead of time is news on the day it was saved.
+fn last_news_ms(row: &ThreadRow) -> i64 {
+    let stated = row.statement.map(|s| s.at_ms);
+    let docs = row
+        .docs
+        .iter()
+        .map(|d| doc_date_ms(d.occurred_at.as_deref(), d.created_at).min(d.created_at));
+    stated
+        .into_iter()
+        .chain(docs)
+        .fold(row.created_at, i64::max)
+}
+
+fn newest_first(rows: Vec<ThreadRow>) -> Vec<(String, ThreadRow)> {
+    let mut dated: Vec<(String, ThreadRow)> = rows
+        .into_iter()
+        .map(|r| (utc_day(last_news_ms(&r)), r))
+        .collect();
+    dated.sort_by_cached_key(|(day, r)| (Reverse(day.clone()), fold(&r.node.name), r.node.id));
+    dated
 }
 
 struct Validated {
@@ -251,22 +276,43 @@ impl MemoryService {
     pub async fn brief(&self) -> Result<BriefOutput, ServiceError> {
         let started = Instant::now();
         let rows = self.storage.brief_rows().await?;
+        let threads = newest_first(rows.threads);
+        let keys: Vec<String> = rows
+            .self_node
+            .iter()
+            .map(|s| &s.node.handle_key)
+            .chain(threads.iter().map(|(_, t)| &t.node.handle_key))
+            .cloned()
+            .collect();
+        let mut handles = self
+            .storage
+            .shortest_handles(HandleKind::Node, &keys)
+            .await?
+            .into_iter();
+        let mut handle = || {
+            handles
+                .next()
+                .ok_or(StorageError::Corrupt("missing handle"))
+        };
         let self_node = match rows.self_node {
-            Some(s) => {
-                let handle = self
-                    .storage
-                    .shortest_handles(HandleKind::Node, std::slice::from_ref(&s.node.handle_key))
-                    .await?
-                    .pop()
-                    .ok_or(StorageError::Corrupt("missing handle"))?;
-                Some(BriefSelf {
-                    handle,
-                    name: s.node.name,
-                    summary: s.summary,
-                })
-            }
+            Some(s) => Some(BriefSelf {
+                handle: handle()?,
+                name: s.node.name,
+                summary: s.summary,
+            }),
             None => None,
         };
+        let threads = threads
+            .into_iter()
+            .map(|(last_news, t)| {
+                Ok(BriefThread {
+                    handle: handle()?,
+                    name: t.node.name,
+                    last_news,
+                    summary: t.summary,
+                })
+            })
+            .collect::<Result<Vec<_>, StorageError>>()?;
         let row = |s: PersonaSection| rows.persona.iter().find(|r| r.section == s);
         let sections: Vec<BriefSection> = PersonaSection::ALL
             .iter()
@@ -291,6 +337,7 @@ impl MemoryService {
         tracing::info!(
             sections_set = sections.iter().filter(|s| s.content.is_some()).count(),
             terms = terms.len(),
+            threads = threads.len(),
             profile = profile.is_some(),
             elapsed_ms = started.elapsed().as_millis() as u64,
             "brief"
@@ -300,6 +347,7 @@ impl MemoryService {
             self_node,
             sections,
             terms,
+            threads,
             nodes: rows.nodes,
             docs: rows.docs,
         })
@@ -337,6 +385,9 @@ fn living(section: PersonaSection, row: Option<PersonaRow>) -> LivingSection {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::domain::{NodeType, ThreadStatement, ThreadStatus};
+    use crate::storage::{DocDate, NodeRef};
+    use uuid::Uuid;
 
     fn v(ms: u64, base: u64) -> PersonaVersion {
         PersonaVersion {
@@ -349,6 +400,76 @@ mod tests {
             },
             content: format!("v{ms}"),
         }
+    }
+
+    const DAY: i64 = 86_400_000;
+
+    fn ms(date: &str) -> i64 {
+        doc_date_ms(Some(date), i64::MIN)
+    }
+
+    fn thread(id: u128, name: &str, created_at: i64) -> ThreadRow {
+        ThreadRow {
+            node: NodeRef {
+                id: Uuid::from_u128(id),
+                handle_key: "aaaa".to_owned(),
+                node_type: NodeType::OpenThread,
+                name: name.to_owned(),
+            },
+            summary: None,
+            created_at,
+            statement: None,
+            docs: Vec::new(),
+        }
+    }
+
+    fn doc(occurred_at: Option<&str>, created_at: i64) -> DocDate {
+        DocDate {
+            occurred_at: occurred_at.map(str::to_owned),
+            created_at,
+        }
+    }
+
+    #[test]
+    fn last_news_is_the_latest_of_creation_documents_and_statement() {
+        let mut row = thread(1, "Roof", ms("2026-03-01"));
+        assert_eq!(last_news_ms(&row), ms("2026-03-01"));
+        row.docs = vec![doc(Some("2026-02-01"), ms("2026-05-01"))];
+        assert_eq!(last_news_ms(&row), ms("2026-03-01"));
+        row.docs.push(doc(None, ms("2026-04-01")));
+        assert_eq!(last_news_ms(&row), ms("2026-04-01"));
+        row.statement = Some(ThreadStatement {
+            status: ThreadStatus::Open,
+            at_ms: ms("2026-06-01"),
+        });
+        assert_eq!(last_news_ms(&row), ms("2026-06-01"));
+    }
+
+    #[test]
+    fn a_document_date_never_passes_the_day_it_was_saved() {
+        let saved = ms("2026-03-01");
+        for told in ["2026", "2026-09", "2090-01-01"] {
+            let mut row = thread(1, "Roof", saved - DAY);
+            row.docs = vec![doc(Some(told), saved)];
+            assert_eq!(last_news_ms(&row), saved, "{told}");
+        }
+    }
+
+    #[test]
+    fn order_is_day_then_folded_name_then_id() {
+        let day = ms("2026-03-01");
+        let rows = vec![
+            thread(5, "Old", day - DAY),
+            thread(4, "Zoo", day + 1),
+            thread(3, "Ágata", day),
+            thread(2, "Same", day),
+            thread(1, "Same", day + 2),
+        ];
+        let ids: Vec<u128> = newest_first(rows)
+            .iter()
+            .map(|(_, r)| r.node.id.as_u128())
+            .collect();
+        assert_eq!(ids, [3, 1, 2, 4, 5]);
     }
 
     #[test]

@@ -23,7 +23,10 @@ const REMEMBER_DESC: &str = "Save what the user shared. Pass their words verbati
 list the people, places, themes and other entities it mentions with Spanish names and summaries. \
 Link entities with lowercase slug types such as friend_of. Returns the document and node handles \
 (d:..., n:...). Re-sending the same text is safe; entities are matched by name, alias or handle. `possible duplicates` lists similar existing \
-nodes; they are never merged, reuse the existing handle via `ref` if it is the same thing.";
+nodes; they are never merged, reuse the existing handle via `ref` if it is the same thing. \
+`status` works only on an existing OpenThread, with `text` and `author: \"user\"`: `closed` when \
+the user says it is resolved, `open` when they reopen it or say it is still open. Only the user's \
+own statement closes a thread, never your own judgment.";
 
 const READ_DESC: &str = "Read a node card (n:...) with its aliases, summary, links and documents, \
 a document (d:...) with its full text, or a persona section (p:identity, ...) with its text and rev. \
@@ -31,9 +34,14 @@ Long node cards (over 10,000 chars) and \
 documents come in pages: call again with the `offset` the page gives to get the rest. Handles come from `remember`, `recall` and `brief` results.";
 
 const BRIEF_DESC: &str = "Call once at the start of a session. Returns the user's profile, the Self \
-node, the persona sections with their `rev`, and the full lexicon of the user's own expressions \
-(\"expression\" → meaning: summary). At most 20,000 chars: when it is over, persona sections are cut \
-first and listed as omitted; open one with `read(\"p:<section>\")`. No arguments.";
+node, the persona sections with their `rev`, the open threads (handle, name, date of last news, \
+summary; newest news first) and the full lexicon of the user's own expressions (\"expression\" → \
+meaning: summary). At most 20,000 chars: when it is over, open threads are dropped first, oldest \
+first, and counted; then persona sections are cut and listed as omitted; open one with \
+`read(\"p:<section>\")`. Open threads are context: mention one only when it relates to the \
+conversation, and ask at most one follow-up question per session; if that thread has had no news for \
+over 60 days, ask whether it is still open. The user can ask to review them all. Save the answer with \
+`remember` on that thread with its `status`, also when it is still open. No arguments.";
 
 const UPDATE_PERSONA_DESC: &str = "Replace one persona section with a merged, condensed Spanish text \
 (max 1,500 chars; never append). `section`: identity, ideology_values, tastes_likes, \
@@ -47,7 +55,8 @@ tastes or history. `query` in the user's words, any language. Optional `focus`: 
 center on. Returns the best matches in detail (nodes, links, document excerpts) and further ones \
 as one line each under `## more`, within `max_chars` (default 20000, 2000-48000; raise it for a broad \
 question). A `## more` line is partial: call `read` with its handle before relying on it. `## omitted` \
-lists relevant handles that did not fit.";
+lists relevant handles that did not fit. `closed <date>` marks a thread the user has resolved: speak \
+of it as past.";
 
 #[derive(Clone)]
 pub struct HippocampusMcp {

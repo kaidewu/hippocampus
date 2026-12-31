@@ -8,7 +8,7 @@ use hippocampus::domain::change::{
 };
 use hippocampus::domain::{
     AttachmentOwner, EdgeType, HandleKind, OriginalEntity, OriginalField, PersonaSection,
-    RedactTarget, Stamp, StampField, StampRule, blob_id, persona_id,
+    RedactTarget, Stamp, StampField, StampRule, ThreadStatement, ThreadStatus, blob_id, persona_id,
 };
 use hippocampus::domain::{
     Author, Change, ChangeRecord, DocKind, Hlc, LangTag, NodeType, marker_id, text_hash,
@@ -606,6 +606,240 @@ both_engines!(
     group_merge_and_delete_sqlite,
     group_merge_and_delete_pg
 );
+
+async fn thread_statement_set_read_and_cleared(store: Arc<dyn StorageAll>) {
+    let mut thread = node("aaaa", "Garden Gate", None);
+    thread.node_type = NodeType::OpenThread;
+    let id = thread.id;
+    let stated = ThreadStatement {
+        status: ThreadStatus::Closed,
+        at_ms: 1_765_000_000_123,
+    };
+    let stamp = Stamp {
+        hlc: Hlc { ms: 5, counter: 0 },
+        device_id: "dev-a".into(),
+    };
+    let mut tx = store.begin_write().await.unwrap();
+    tx.insert_node(&thread).await.unwrap();
+    assert_eq!(tx.thread_statement(id).await.unwrap(), None);
+    tx.set_thread_statement(id, stated).await.unwrap();
+    assert_eq!(tx.thread_statement(id).await.unwrap(), Some(stated));
+    assert!(
+        tx.claim(id, StampField::Status, &stamp, StampRule::Later)
+            .await
+            .unwrap()
+    );
+    tx.commit().await.unwrap();
+    let card = store.node_card(id).await.unwrap().unwrap();
+    assert_eq!(card.statement, Some(stated));
+
+    let mut tx = store.begin_write().await.unwrap();
+    tx.clear_group_state(&[id]).await.unwrap();
+    assert_eq!(tx.thread_statement(id).await.unwrap(), None);
+    // The stamp is gone too, so the same statement can be claimed again.
+    assert!(
+        tx.claim(id, StampField::Status, &stamp, StampRule::Later)
+            .await
+            .unwrap()
+    );
+}
+both_engines!(
+    thread_statement_set_read_and_cleared,
+    thread_statement_set_read_and_cleared_sqlite,
+    thread_statement_set_read_and_cleared_pg
+);
+
+fn thread(key: &str, name: &str) -> NewNode {
+    let mut n = node(key, name, Some("Sticks."));
+    n.node_type = NodeType::OpenThread;
+    n
+}
+
+async fn brief_lists_open_threads(store: Arc<dyn StorageAll>) {
+    let never = thread("aaaa", "Never Stated");
+    let reopened = thread("bbbb", "Reopened");
+    let closed = thread("cccc", "Closed");
+    let deleted = thread("dddd", "Deleted");
+    let person = node("eeee", "Bea Soto", None);
+    let mut kept = document("ffff", "Invented entry");
+    kept.occurred_at = Some("2026-09".into());
+    let gone = document("gggg", "Another invented entry");
+    let mut tx = store.begin_write().await.unwrap();
+    for n in [&never, &reopened, &closed, &deleted, &person] {
+        tx.insert_node(n).await.unwrap();
+    }
+    for d in [&kept, &gone] {
+        tx.insert_document(d).await.unwrap();
+        tx.link_node_document(never.id, d.id, 1).await.unwrap();
+    }
+    for (id, status) in [
+        (reopened.id, ThreadStatus::Open),
+        (closed.id, ThreadStatus::Closed),
+    ] {
+        let statement = ThreadStatement { status, at_ms: 7 };
+        tx.set_thread_statement(id, statement).await.unwrap();
+    }
+    tx.delete_node(deleted.id).await.unwrap();
+    tx.delete_document(gone.id).await.unwrap();
+    tx.commit().await.unwrap();
+
+    let mut threads = store.brief_rows().await.unwrap().threads;
+    threads.sort_by(|a, b| a.node.name.cmp(&b.node.name));
+    let names: Vec<_> = threads.iter().map(|t| t.node.name.as_str()).collect();
+    assert_eq!(names, ["Never Stated", "Reopened"]);
+    let first = &threads[0];
+    assert_eq!(first.summary.as_deref(), Some("Sticks."));
+    assert_eq!((first.created_at, first.statement), (never.at_ms, None));
+    assert_eq!(first.docs.len(), 1);
+    assert_eq!(first.docs[0].occurred_at.as_deref(), Some("2026-09"));
+    assert_eq!(first.docs[0].created_at, kept.at_ms);
+    assert_eq!(
+        threads[1].statement.map(|s| (s.status, s.at_ms)),
+        Some((ThreadStatus::Open, 7))
+    );
+}
+both_engines!(
+    brief_lists_open_threads,
+    brief_lists_open_threads_sqlite,
+    brief_lists_open_threads_pg
+);
+
+async fn linked_thread(store: &dyn StorageAll) {
+    let t = thread("aaaa", "Garden Gate");
+    let mut tx = store.begin_write().await.unwrap();
+    tx.insert_node(&t).await.unwrap();
+    tx.insert_node(&thread("dddd", "Removed Thread"))
+        .await
+        .unwrap();
+    for d in [
+        document("bbbb", "Unlinked entry"),
+        document("cccc", "Removed entry"),
+    ] {
+        tx.insert_document(&d).await.unwrap();
+        tx.link_node_document(t.id, d.id, 1).await.unwrap();
+    }
+    tx.commit().await.unwrap();
+}
+
+const SOFT_DELETES: [&str; 3] = [
+    "UPDATE nodes SET deleted_at = 1 WHERE handle = 'dddd'",
+    "UPDATE node_documents SET deleted_at = 1 \
+     WHERE document_id = (SELECT id FROM documents WHERE handle = 'bbbb')",
+    "UPDATE documents SET deleted_at = 1 WHERE handle = 'cccc'",
+];
+
+async fn assert_no_doc_dates(store: &dyn StorageAll) {
+    let threads = store.brief_rows().await.unwrap().threads;
+    assert_eq!(threads.len(), 1);
+    assert!(threads[0].docs.is_empty(), "{:?}", threads[0].docs);
+}
+
+#[tokio::test]
+async fn brief_skips_soft_deleted_dates_sqlite() {
+    use common::engines::SqliteEngine;
+    use sqlx::sqlite::{SqliteConnectOptions, SqlitePool};
+    let engine = SqliteEngine(tempfile::tempdir().unwrap());
+    let store = engine.open_cloud().await;
+    linked_thread(store.as_ref()).await;
+    let options = SqliteConnectOptions::new().filename(engine.0.path().join("cloud.db"));
+    let pool = SqlitePool::connect_with(options).await.unwrap();
+    for sql in SOFT_DELETES {
+        sqlx::query(sql).execute(&pool).await.unwrap();
+    }
+    assert_no_doc_dates(store.as_ref()).await;
+}
+
+#[tokio::test]
+#[ignore = "needs HIPPOCAMPUS_TEST_PG_URL"]
+async fn brief_skips_soft_deleted_dates_pg() {
+    let Some(engine) = PgEngine::create().await else {
+        return;
+    };
+    let store = engine.open_cloud().await;
+    linked_thread(store.as_ref()).await;
+    let pool = sqlx::PgPool::connect_with(engine.options()).await.unwrap();
+    for sql in SOFT_DELETES {
+        sqlx::query(sql).execute(&pool).await.unwrap();
+    }
+    assert_no_doc_dates(store.as_ref()).await;
+}
+
+/// The migrations of the previous release, copied so that checksums match.
+fn migrations_up_to_0010(engine: &str) -> tempfile::TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("src/storage")
+        .join(engine)
+        .join("migrations");
+    for entry in std::fs::read_dir(src).unwrap() {
+        let name = entry.unwrap();
+        if name.file_name().to_str().unwrap() < "0011" {
+            std::fs::copy(name.path(), dir.path().join(name.file_name())).unwrap();
+        }
+    }
+    dir
+}
+
+async fn assert_upgraded_thread(store: &dyn Storage, id: Uuid) {
+    let card = store.node_card(id).await.unwrap().unwrap();
+    assert_eq!(card.node.name, "Garden Gate");
+    assert_eq!(card.node.node_type, NodeType::OpenThread);
+    assert_eq!(card.summary.as_deref(), Some("Sticks."));
+    assert_eq!(card.statement, None);
+}
+
+const OLD_THREAD: &str = "'aaaa', 'OpenThread', 'Garden Gate', 'garden gate', 'Sticks.', 1, 1";
+
+#[tokio::test]
+async fn upgrade_from_10_keeps_threads_open_sqlite() {
+    use hippocampus::storage::sqlite::{Role, SqliteStorage};
+    use sqlx::sqlite::{SqliteConnectOptions, SqlitePool};
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("cloud.db");
+    let options = SqliteConnectOptions::new()
+        .filename(&path)
+        .create_if_missing(true);
+    let pool = SqlitePool::connect_with(options).await.unwrap();
+    let old = migrations_up_to_0010("sqlite");
+    let migrator = sqlx::migrate::Migrator::new(old.path()).await.unwrap();
+    migrator.run(&pool).await.unwrap();
+    let id = Uuid::now_v7();
+    sqlx::query(sqlx::AssertSqlSafe(format!(
+        "INSERT INTO nodes (id, handle, type, name, name_norm, summary, created_at, updated_at) \
+         VALUES (?1, {OLD_THREAD})"
+    )))
+    .bind(id)
+    .execute(&pool)
+    .await
+    .unwrap();
+    pool.close().await;
+    let store = SqliteStorage::open_with(&path, Role::Cloud).await.unwrap();
+    assert_upgraded_thread(&store, id).await;
+}
+
+#[tokio::test]
+#[ignore = "needs HIPPOCAMPUS_TEST_PG_URL"]
+async fn upgrade_from_10_keeps_threads_open_pg() {
+    let Some(engine) = PgEngine::create().await else {
+        return;
+    };
+    let pool = sqlx::PgPool::connect_with(engine.options()).await.unwrap();
+    let old = migrations_up_to_0010("postgres");
+    let migrator = sqlx::migrate::Migrator::new(old.path()).await.unwrap();
+    migrator.run(&pool).await.unwrap();
+    let id = Uuid::now_v7();
+    sqlx::query(sqlx::AssertSqlSafe(format!(
+        "INSERT INTO nodes (id, handle, type, name, name_norm, summary, created_at, updated_at) \
+         VALUES ($1, {OLD_THREAD})"
+    )))
+    .bind(id)
+    .execute(&pool)
+    .await
+    .unwrap();
+    pool.close().await;
+    let store = engine.open_cloud().await;
+    assert_upgraded_thread(store.as_ref(), id).await;
+}
 
 async fn stamp_order(store: Arc<dyn StorageAll>) {
     let id = Uuid::now_v7();

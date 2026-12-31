@@ -768,3 +768,303 @@ async fn local_writes_stamp_their_change_hlc_and_device() {
         assert_eq!((&stamp.1, &stamp.2), (&hlc, &device), "{field}");
     }
 }
+
+const THREAD: &str = "Fix the invented shed roof";
+
+fn said(text: &str, entity: Value) -> Value {
+    json!({"text": text, "author": "user", "entities": [entity]})
+}
+
+fn status(name: &str, value: &str) -> Value {
+    json!({"type": "OpenThread", "name": name, "status": value})
+}
+
+async fn seed_thread(f: &Fixture) -> String {
+    let out = ok(
+        f,
+        json!({
+            "text": "The shed roof leaks again.",
+            "entities": [
+                {"type": "OpenThread", "name": THREAD, "aliases": ["roof job"], "summary": "Leaks."},
+                {"type": "Person", "name": "Bea Soto"}
+            ],
+            "links": [{"from": THREAD, "type": "involves", "to": "Bea Soto"}]
+        }),
+    )
+    .await;
+    out.nodes[0].handle.clone()
+}
+
+async fn v3_hlcs(f: &Fixture) -> Vec<String> {
+    sqlx::query_scalar(
+        "SELECT hlc FROM changes WHERE entity = 'node' AND op = 'update' \
+         AND json_extract(payload, '$.v') = 3 ORDER BY hlc",
+    )
+    .fetch_all(&f.pool)
+    .await
+    .unwrap()
+}
+
+async fn stated(f: &Fixture) -> (Option<String>, Option<i64>) {
+    sqlx::query_as("SELECT thread_status, thread_stated_at FROM nodes WHERE name = ?1")
+        .bind(THREAD)
+        .fetch_one(&f.pool)
+        .await
+        .unwrap()
+}
+
+fn hlc_ms(encoded: &str) -> i64 {
+    encoded.split('.').next().unwrap().parse().unwrap()
+}
+
+async fn everything(f: &Fixture) -> String {
+    crate::replica::dump_path(&f._dir.path().join("data").join("h.db")).await
+}
+
+#[tokio::test]
+async fn close_and_reopen_by_handle_name_and_alias_keep_the_node() {
+    let f = fixture().await;
+    let handle = seed_thread(&f).await;
+    let before = node(read(&f, &handle, None).await.unwrap());
+    assert_eq!(before.closed_on, None);
+    assert!(v3_hlcs(&f).await.is_empty());
+    ok(
+        &f,
+        said(
+            "Still thinking about it.",
+            json!({"type": "OpenThread", "name": THREAD}),
+        ),
+    )
+    .await;
+    assert!(v3_hlcs(&f).await.is_empty());
+    assert_eq!(stated(&f).await, (None, None));
+
+    let by_handle = json!({"type": "OpenThread", "ref": handle, "status": "closed"});
+    let out = ok(&f, said("The roof is fixed.", by_handle)).await;
+    assert_eq!(out.nodes[0].status, NodeStatus::Updated);
+    let closed = node(read(&f, &handle, None).await.unwrap());
+    let date = closed.closed_on.clone().expect("closed date");
+    assert!(
+        render::node_card(&closed, 0)
+            .unwrap()
+            .starts_with(&format!("{handle} {THREAD} [OpenThread] closed {date}\n"))
+    );
+
+    ok(&f, said("It leaks again.", status("roof job", "open"))).await;
+    let after = node(read(&f, &handle, None).await.unwrap());
+    assert_eq!(after.closed_on, None);
+    assert!(!render::node_card(&after, 0).unwrap().contains(" closed "));
+    assert_eq!(
+        (&after.name, &after.summary, &after.aliases, &after.edges),
+        (
+            &before.name,
+            &before.summary,
+            &before.aliases,
+            &before.edges
+        )
+    );
+    assert!(before.docs.iter().all(|d| after.docs.contains(d)));
+
+    ok(&f, said("Done for good.", status(THREAD, "closed"))).await;
+    assert_eq!(stated(&f).await.0.as_deref(), Some("closed"));
+    assert_eq!(v3_hlcs(&f).await.len(), 3);
+}
+
+#[tokio::test]
+async fn confirming_records_again_even_with_saved_words() {
+    let f = fixture().await;
+    seed_thread(&f).await;
+    let elsewhere = "I keep putting the roof off.";
+    ok(
+        &f,
+        said(elsewhere, json!({"type": "Person", "name": "Bea Soto"})),
+    )
+    .await;
+
+    let mut last = String::new();
+    for _ in 0..3 {
+        let out = ok(&f, said(elsewhere, status(THREAD, "open"))).await;
+        assert_eq!(out.document.unwrap().status, DocStatus::Duplicate);
+        let hlcs = v3_hlcs(&f).await;
+        let newest = hlcs.last().unwrap().clone();
+        assert!(newest > last, "{newest} after {last}");
+        let stamp: String = sqlx::query_scalar("SELECT hlc FROM stamps WHERE field = 'status'")
+            .fetch_one(&f.pool)
+            .await
+            .unwrap();
+        assert_eq!(stamp, newest);
+        assert_eq!(
+            stated(&f).await,
+            (Some("open".into()), Some(hlc_ms(&newest)))
+        );
+        last = newest;
+    }
+    assert_eq!(v3_hlcs(&f).await.len(), 3);
+
+    ok(&f, said("The roof is fixed.", status(THREAD, "closed"))).await;
+    let closed = v3_hlcs(&f).await.pop().unwrap();
+    let out = ok(&f, said(elsewhere, status(THREAD, "open"))).await;
+    assert_eq!(out.document.unwrap().status, DocStatus::Duplicate);
+    let hlcs = v3_hlcs(&f).await;
+    let newest = hlcs.last().unwrap();
+    assert!(*newest > closed, "{newest} after {closed}");
+    assert_eq!(
+        stated(&f).await,
+        (Some("open".into()), Some(hlc_ms(newest)))
+    );
+    assert_eq!(hlcs.len(), 5);
+}
+
+#[tokio::test]
+async fn closing_a_closed_thread_keeps_its_date_and_saves_the_words() {
+    let f = fixture().await;
+    seed_thread(&f).await;
+    ok(&f, said("The roof is fixed.", status(THREAD, "closed"))).await;
+    let first = stated(&f).await;
+    let docs = count(&f.pool, "documents").await;
+    let out = ok(
+        &f,
+        said("Yes, that roof is done.", status(THREAD, "closed")),
+    )
+    .await;
+    assert_eq!(out.nodes[0].status, NodeStatus::Unchanged);
+    assert_eq!(count(&f.pool, "documents").await, docs + 1);
+    assert_eq!(stated(&f).await, first);
+    assert_eq!(v3_hlcs(&f).await.len(), 1);
+}
+
+#[tokio::test]
+async fn invalid_status_calls_report_one_field_and_write_nothing() {
+    use ErrorCode::*;
+    let f = fixture().await;
+    let thread = seed_thread(&f).await;
+    let other = ok(&f, json!({"entities": [{"type": "Theme", "name": "Rest"}]})).await;
+    let other = other.nodes[0].handle.clone();
+    let before = everything(&f).await;
+
+    let at = "entities[0].status";
+    let with = |author: Value, entity: Value| {
+        let mut v = json!({"text": "Invented words.", "entities": [entity]});
+        if !author.is_null() {
+            v["author"] = author;
+        }
+        v
+    };
+    let user = |entity: Value| with(json!("user"), entity);
+    let close = || status(THREAD, "closed");
+    let cases = [
+        (user(status(THREAD, "done")), at, UnknownType),
+        (
+            user(json!({"type": "Goal", "name": "Sail", "status": "closed"})),
+            at,
+            TypeMismatch,
+        ),
+        (
+            json!({"author": null, "entities": [close()]}),
+            at,
+            FieldWithoutText,
+        ),
+        (with(Value::Null, close()), at, UserOnly),
+        (with(json!("agent"), close()), at, UserOnly),
+        (with(json!("robot"), close()), "author", UnknownType),
+        (user(status("No such thread", "closed")), at, UnknownThread),
+        (
+            user(json!({"type": "OpenThread", "ref": "n:zzzzzz", "status": "closed"})),
+            "entities[0]",
+            UnknownHandle,
+        ),
+        (
+            user(json!({"type": "OpenThread", "ref": other, "status": "closed"})),
+            "entities[0]",
+            TypeMismatch,
+        ),
+        (
+            user(json!({"type": "Opn", "name": THREAD, "status": "closed"})),
+            "entities[0].type",
+            UnknownType,
+        ),
+    ];
+    for (input, path, code) in cases {
+        let got = rejected(&f, input.clone()).await;
+        assert_eq!(got, [(path.to_owned(), code)], "{input}");
+    }
+
+    for second in [
+        status(THREAD, "open"),
+        json!({"type": "OpenThread", "ref": thread, "status": "closed"}),
+        status("roof job", "closed"),
+    ] {
+        let input = json!({"text": "Twice.", "author": "user", "entities": [close(), second]});
+        let got = rejected(&f, input).await;
+        assert_eq!(got, [("entities[1]".to_owned(), DuplicateEntity)]);
+    }
+
+    let mixed = json!({
+        "text": "One good, one bad.", "author": "user",
+        "entities": [close(), status("No such thread", "open")]
+    });
+    let got = rejected(&f, mixed).await;
+    assert_eq!(got, [("entities[1].status".to_owned(), UnknownThread)]);
+    assert_eq!(everything(&f).await, before);
+}
+
+#[tokio::test]
+async fn failed_write_leaves_no_document_summary_or_state() {
+    let f = fixture().await;
+    seed_thread(&f).await;
+    sqlx::query(
+        "CREATE TRIGGER boom BEFORE INSERT ON edges BEGIN SELECT RAISE(ABORT,'boom'); END;",
+    )
+    .execute(&f.pool)
+    .await
+    .unwrap();
+    let before = everything(&f).await;
+    let input = json!({
+        "text": "The roof is fixed at last.", "author": "user",
+        "entities": [
+            {"type": "OpenThread", "name": THREAD, "status": "closed", "summary": "Fixed."},
+            {"type": "Theme", "name": "Rest"}
+        ],
+        "links": [{"from": THREAD, "type": "related_to", "to": "Rest"}]
+    });
+    let err = f.svc.remember(inp(input), "claude-code").await.unwrap_err();
+    assert!(matches!(err, ServiceError::Storage(_)));
+    assert_eq!(everything(&f).await, before);
+}
+
+#[tokio::test]
+async fn statement_time_is_the_records_hlc_not_the_wall_clock() {
+    use hippocampus::domain::Change;
+    use hippocampus::domain::change::{NodeFields, NodeSet, PAYLOAD_V};
+    let f = fixture().await;
+    seed_thread(&f).await;
+    let id: Uuid = sqlx::query_scalar("SELECT id FROM nodes WHERE name = ?1")
+        .bind(THREAD)
+        .fetch_one(&f.pool)
+        .await
+        .unwrap();
+    let wall = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_millis() as u64;
+    let summary = NodeSet {
+        v: PAYLOAD_V,
+        set: NodeFields {
+            summary: Some("From a peer.".into()),
+            ..NodeFields::default()
+        },
+    };
+    let peer = crate::replica::rec(
+        1,
+        "peer",
+        wall + 3_600_000,
+        0,
+        Change::NodeUpdate(id, summary),
+    );
+    f.svc.apply(&[peer]).await.unwrap();
+    ok(&f, said("The roof is fixed.", status(THREAD, "closed"))).await;
+
+    let hlc = v3_hlcs(&f).await.pop().unwrap();
+    assert!(hlc_ms(&hlc) >= (wall + 3_600_000) as i64);
+    assert_eq!(stated(&f).await.1, Some(hlc_ms(&hlc)));
+}

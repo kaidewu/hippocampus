@@ -2,8 +2,8 @@ use uuid::Uuid;
 
 use crate::domain::change::EdgeCreate;
 use crate::domain::{
-    AttachmentOwner, Change, ChangeError, ChangeRecord, OriginalEntity, Stamp, StampField,
-    StampRule, blob_id, edge_id, fold, handle_key,
+    AttachmentOwner, Change, ChangeError, ChangeRecord, NodeType, OriginalEntity, Stamp,
+    StampField, StampRule, ThreadStatement, ThreadStatus, blob_id, edge_id, fold, handle_key,
 };
 use crate::storage::{
     NewAttachment, NewBlob, NewConversation, NewDocument, NewEdge, NewNode, NewOriginal,
@@ -271,6 +271,9 @@ impl Applier<'_> {
                 if let Some(summary) = &p.set.summary {
                     self.set_summary(*id, summary, &stamp, cid).await?;
                 }
+                if let Some(status) = p.set.status {
+                    self.set_status(*id, status, &stamp, cid).await?;
+                }
             }
             Change::NodeAddAlias(id, p) => {
                 let Ref::Live(node) = self.node_ref(*id, cid).await? else {
@@ -367,6 +370,34 @@ impl Applier<'_> {
         {
             self.tx
                 .set_node_summary(node, summary, stamp.hlc.ms as i64)
+                .await?;
+        }
+        Ok(())
+    }
+
+    async fn set_status(
+        &mut self,
+        id: Uuid,
+        status: ThreadStatus,
+        stamp: &Stamp,
+        cid: Uuid,
+    ) -> Result<(), ApplyError> {
+        let Ref::Live(node) = self.node_ref(id, cid).await? else {
+            return Ok(());
+        };
+        // Before the claim: a merged node of another type keeps neither state nor stamp.
+        let key = self.tx.node_key(node).await?;
+        if key.is_none_or(|k| k.node_type != NodeType::OpenThread) {
+            return Ok(());
+        }
+        if self
+            .tx
+            .claim(node, StampField::Status, stamp, StampRule::Later)
+            .await?
+        {
+            let at_ms = stamp.hlc.ms as i64;
+            self.tx
+                .set_thread_statement(node, ThreadStatement { status, at_ms })
                 .await?;
         }
         Ok(())

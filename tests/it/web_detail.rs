@@ -5,13 +5,13 @@ use std::sync::Arc;
 
 use common::web::{get, login};
 use common::{TestCloud, both_clouds};
-use hippocampus::domain::{LangTag, NodeType, OriginalEntity, OriginalField, handle_key};
+use hippocampus::domain::{LangTag, NodeType, OriginalEntity, OriginalField, handle_key, utc_day};
 use hippocampus::schemas::{
     ForgetRequest, ForgetResponse, MergePair, MergeRequest, MergeResponse, RememberInput,
     RememberOutcome,
 };
 use hippocampus::services::{MemoryService, SemanticService};
-use hippocampus::storage::{NewNode, NewOriginal};
+use hippocampus::storage::{LoggedChange, NewNode, NewOriginal};
 use serde_json::{Value, json};
 use uuid::Uuid;
 
@@ -607,4 +607,218 @@ both_clouds!(
     node_documents_by_author,
     node_documents_by_author_sqlite,
     node_documents_by_author_pg
+);
+
+async fn set_thread(memory: &MemoryService, name: &str, status: &str) -> RememberOutcome {
+    remember(
+        memory,
+        json!({
+            "text": format!("Invented statement: {name} is {status}."),
+            "author": "user",
+            "entities": [{"type": "OpenThread", "name": name, "status": status}]
+        }),
+    )
+    .await
+}
+
+async fn add_thread(memory: &MemoryService, name: &str) -> String {
+    let out = remember(
+        memory,
+        json!({"text": format!("Invented task: {name}."),
+               "entities": [{"type": "OpenThread", "name": name}]}),
+    )
+    .await;
+    out.nodes[0].handle.clone()
+}
+
+fn thread_entries(page: &Value) -> Vec<&Value> {
+    page["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|e| e["kind"] == "closed" || e["kind"] == "reopened")
+        .collect()
+}
+
+fn kinds<'a>(entries: &[&'a Value]) -> Vec<&'a str> {
+    entries
+        .iter()
+        .map(|e| e["kind"].as_str().unwrap())
+        .collect()
+}
+
+async fn statements(cloud: &TestCloud, handle: &str) -> Vec<LoggedChange> {
+    let id = cloud.storage.nodes_by_prefix(key(handle)).await.unwrap()[0].id;
+    let mut found = cloud.storage.thread_statements(id).await.unwrap();
+    found.sort_by_key(|c| c.record.hlc);
+    found
+}
+
+async fn closed_on_only_for_a_closed_thread(cloud: TestCloud) {
+    let memory = memory(&cloud).await;
+    let thread = add_thread(&memory, "Call Bea").await;
+    let open = add_thread(&memory, "Water the ferns").await;
+    let theme = remember(
+        &memory,
+        json!({"text": "Invented theme.", "entities": [{"type": "Theme", "name": "Alder"}]}),
+    )
+    .await
+    .nodes[0]
+        .handle
+        .clone();
+    set_thread(&memory, "Call Bea", "closed").await;
+    let cookie = login(&cloud).await;
+    let path = format!("/api/nodes/{}", key(&thread));
+    let record = &statements(&cloud, &thread).await[0].record;
+    let node = json_get(&cloud, &cookie, &path).await;
+    assert_eq!(node["closed_on"], utc_day(record.hlc.ms as i64));
+    for other in [&open, &theme] {
+        let node = json_get(&cloud, &cookie, &format!("/api/nodes/{}", key(other))).await;
+        assert!(node.get("closed_on").is_none(), "{node}");
+    }
+    set_thread(&memory, "Call Bea", "open").await;
+    let node = json_get(&cloud, &cookie, &path).await;
+    assert!(node.get("closed_on").is_none(), "{node}");
+}
+both_clouds!(
+    closed_on_only_for_a_closed_thread,
+    closed_on_only_for_a_closed_thread_sqlite,
+    closed_on_only_for_a_closed_thread_pg
+);
+
+async fn history_lists_closings_and_reopenings(cloud: TestCloud) {
+    let memory = memory(&cloud).await;
+    let thread = add_thread(&memory, "Call Bea").await;
+    let cookie = login(&cloud).await;
+    let path = format!("/api/nodes/{}/history", key(&thread));
+    let before = json_get(&cloud, &cookie, &path).await;
+    for status in ["closed", "open", "open", "closed"] {
+        set_thread(&memory, "Call Bea", status).await;
+    }
+    let records = statements(&cloud, &thread).await;
+    assert_eq!(records.len(), 4, "the confirmation is recorded");
+    let after = json_get(&cloud, &cookie, &path).await;
+    let entries = thread_entries(&after);
+    assert_eq!(kinds(&entries), ["closed", "reopened", "closed"]);
+    for (entry, c) in entries.iter().zip([&records[3], &records[1], &records[0]]) {
+        assert_eq!(entry["at"], c.record.hlc.ms);
+        assert_eq!(entry["device"], c.record.device_id.as_str());
+        assert_eq!(entry["merged"], false);
+    }
+    let items = after["items"].as_array().unwrap();
+    for entry in before["items"].as_array().unwrap() {
+        assert!(items.contains(entry), "{entry}");
+    }
+}
+both_clouds!(
+    history_lists_closings_and_reopenings,
+    history_lists_closings_and_reopenings_sqlite,
+    history_lists_closings_and_reopenings_pg
+);
+
+async fn history_thread_events_across_merge(cloud: TestCloud) {
+    let memory = memory(&cloud).await;
+    let a = add_thread(&memory, "Call Bea").await;
+    let b = add_thread(&memory, "Phone the invented Bea").await;
+    let req = |confirm| MergeRequest {
+        v: 1,
+        a: a.clone(),
+        b: b.clone(),
+        confirm,
+    };
+    let MergeResponse::Preview(p) = memory.merge(req(None)).await.unwrap() else {
+        panic!("expected preview");
+    };
+    let (survivor, loser) = (handle_key(&p.pair.survivor), handle_key(&p.pair.loser));
+    let name_of = |id: &str| {
+        if id.starts_with(key(&a)) {
+            "Call Bea"
+        } else {
+            "Phone the invented Bea"
+        }
+    };
+    set_thread(&memory, name_of(&loser), "closed").await;
+    memory.merge(req(Some(p.pair))).await.unwrap();
+    set_thread(&memory, name_of(&survivor), "open").await;
+    let cookie = login(&cloud).await;
+    let page = json_get(&cloud, &cookie, &format!("/api/nodes/{survivor}/history")).await;
+    let entries = thread_entries(&page);
+    assert_eq!(kinds(&entries), ["reopened", "closed"]);
+    assert_eq!(entries[0]["merged"], false);
+    assert_eq!(entries[1]["merged"], true);
+}
+both_clouds!(
+    history_thread_events_across_merge,
+    history_thread_events_across_merge_sqlite,
+    history_thread_events_across_merge_pg
+);
+
+async fn history_reopening_across_pages(cloud: TestCloud) {
+    let memory = memory(&cloud).await;
+    let thread = add_thread(&memory, "Call Bea").await;
+    set_thread(&memory, "Call Bea", "closed").await;
+    for i in 0..ALIASES {
+        remember(
+            &memory,
+            json!({"text": format!("Invented reminder {i:03}."),
+                   "entities": [{"type": "OpenThread", "name": "Call Bea",
+                                 "aliases": [format!("Ring {i:03}")]}]}),
+        )
+        .await;
+    }
+    set_thread(&memory, "Call Bea", "open").await;
+    let cookie = login(&cloud).await;
+    let base = format!("/api/nodes/{}/history", key(&thread));
+    let (mut path, mut pages, mut seen) = (base.clone(), Vec::new(), HashSet::new());
+    loop {
+        let page = json_get(&cloud, &cookie, &path).await;
+        for item in page["items"].as_array().unwrap() {
+            assert!(seen.insert(item.to_string()), "{item}");
+        }
+        let next = page["next"].as_str().map(str::to_owned);
+        pages.push(page);
+        assert!(pages.len() <= 6, "cursor walk does not terminate");
+        match next {
+            Some(next) => path = format!("{base}?before={}", enc(&next)),
+            None => break,
+        }
+    }
+    assert_eq!(kinds(&thread_entries(&pages[0])), ["reopened"]);
+    let older: Vec<&Value> = pages[1..].iter().flat_map(thread_entries).collect();
+    assert_eq!(kinds(&older), ["closed"]);
+}
+both_clouds!(
+    history_reopening_across_pages,
+    history_reopening_across_pages_sqlite,
+    history_reopening_across_pages_pg
+);
+
+async fn thread_merged_into_a_goal_shows_no_state(cloud: TestCloud) {
+    let memory = memory(&cloud).await;
+    let goal = remember(
+        &memory,
+        json!({"text": "Invented goal.", "entities": [{"type": "Goal", "name": "Keep in touch"}]}),
+    )
+    .await
+    .nodes[0]
+        .handle
+        .clone();
+    tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+    let thread = add_thread(&memory, "Call Bea").await;
+    set_thread(&memory, "Call Bea", "closed").await;
+    set_thread(&memory, "Call Bea", "open").await;
+    set_thread(&memory, "Call Bea", "closed").await;
+    let pair = merge_pair(&memory, &goal, &thread).await;
+    assert!(handle_key(&pair.survivor).starts_with(key(&goal)));
+    let cookie = login(&cloud).await;
+    let base = format!("/api/nodes/{}", key(&goal));
+    let node = json_get(&cloud, &cookie, &base).await;
+    assert!(node.get("closed_on").is_none(), "{node}");
+    let page = json_get(&cloud, &cookie, &format!("{base}/history")).await;
+    assert!(thread_entries(&page).is_empty(), "{page}");
+}
+both_clouds!(
+    thread_merged_into_a_goal_shows_no_state,
+    thread_merged_into_a_goal_shows_no_state_sqlite,
+    thread_merged_into_a_goal_shows_no_state_pg
 );

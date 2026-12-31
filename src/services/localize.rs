@@ -96,6 +96,7 @@ impl MemoryService {
                     set: NodeFields {
                         name: Some(edit.text.clone()),
                         summary: None,
+                        status: None,
                     },
                 },
             ),
@@ -138,6 +139,7 @@ impl MemoryService {
                     set: NodeFields {
                         name: None,
                         summary: Some(edit.text.clone()),
+                        status: None,
                     },
                 },
             ),

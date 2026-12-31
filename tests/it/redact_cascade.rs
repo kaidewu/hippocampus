@@ -164,6 +164,7 @@ async fn cascade_converges_in_every_interleaving() {
         set: NodeFields {
             name: None,
             summary: Some(format!("{CANARY} late summary")),
+            status: None,
         },
     };
     let b_tail = [

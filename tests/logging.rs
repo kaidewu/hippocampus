@@ -143,6 +143,44 @@ async fn logs_never_carry_user_content() {
 }
 
 #[tokio::test(flavor = "current_thread")]
+async fn thread_status_logs_no_user_content() {
+    let buf = Buf::default();
+    let writer = buf.clone();
+    let subscriber = tracing_subscriber::fmt()
+        .with_writer(move || writer.clone())
+        .with_ansi(false)
+        .finish()
+        .with(log_filter(Level::TRACE));
+    let _guard = tracing::subscriber::set_default(subscriber);
+
+    let c = canary();
+    let dir = TempDir::new().unwrap();
+    let svc = spawn_service(dir.path()).await;
+    let client = mcp_client(svc.addr, "logger").await;
+    let thread = format!("Roof {c}");
+    call(
+        &client,
+        "remember",
+        json!({"text": format!("It leaks, {c}."), "entities": [{"type": "OpenThread", "name": thread, "summary": format!("Leaks {c}.")}]}),
+    )
+    .await;
+    for (name, is_error) in [(thread.clone(), false), (format!("Gutter {c}"), true)] {
+        let result = call(
+            &client,
+            "remember",
+            json!({"text": format!("Fixed, {c}."), "author": "user", "entities": [{"type": "OpenThread", "name": name, "status": "closed"}]}),
+        )
+        .await;
+        assert_eq!(result.is_error, Some(is_error), "{}", text_of(&result));
+    }
+
+    let logs = String::from_utf8(buf.0.lock().unwrap().clone()).unwrap();
+    assert!(logs.contains("unknown_thread"), "{logs}");
+    assert!(!logs.contains("zqcanary"), "{logs}");
+    assert!(!logs.contains("Roof"), "{logs}");
+}
+
+#[tokio::test(flavor = "current_thread")]
 async fn recall_logs_counts_never_the_query() {
     let buf = Buf::default();
     let writer = buf.clone();

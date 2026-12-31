@@ -239,6 +239,7 @@ export interface NodeDetail {
   name: string;
   node_type: NodeType;
   summary: string | null;
+  closed_on?: string;
   aliases: string[];
   links: CardEdge[];
   redirected_from: string | null;
@@ -253,7 +254,9 @@ export type HistoryEvent =
   | { kind: "link_created"; dir: LinkDir; edge_type: string; other: EntityRef | null; note: string | null }
   | { kind: "link_note_set"; note: string }
   | { kind: "original_set"; field: OriginalField; lang: string }
-  | { kind: "attachment_added" };
+  | { kind: "attachment_added" }
+  | { kind: "closed" }
+  | { kind: "reopened" };
 
 export type HistoryEntry = HistoryEvent & { at: number; device: string; merged: boolean };
 

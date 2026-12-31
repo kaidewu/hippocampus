@@ -46,6 +46,9 @@ pub struct NodeCard {
     pub node_type: NodeType,
     pub aliases: Vec<String>,
     pub summary: Option<String>,
+    /// UTC date, only for a closed thread.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub closed_on: Option<String>,
     pub edges: Vec<CardEdge>,
     pub docs: Vec<CardDoc>,
 }

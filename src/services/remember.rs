@@ -7,15 +7,16 @@ use super::memory::{MemoryService, ServiceError, field_error, now_ms};
 use crate::domain::Change;
 use crate::domain::change::{
     DocumentCreate, EdgeCreate, EdgeFields, EdgeSet, NodeAddAlias, NodeCreate, NodeDocumentAdd,
-    NodeFields, NodeSet, PAYLOAD_V,
+    NodeFields, NodeSet, PAYLOAD_V, STATUS_V,
 };
 use crate::domain::validate::{
     check_alias, check_alias_count, check_entity_count, check_kind, check_link_count, check_name,
     check_note, check_occurred_at, check_summary, check_text,
 };
 use crate::domain::{
-    Author, DocKind, EdgeType, ErrorCode, HandleKind, Issue, LangTag, NodeType, document_id,
-    edge_id, fold, handle_key, normalize_text, parse_handle, text_hash,
+    Author, DocKind, EdgeType, ErrorCode, HandleKind, Hlc, Issue, LangTag, NodeType,
+    ThreadStatement, ThreadStatus, document_id, edge_id, fold, handle_key, normalize_text,
+    parse_handle, text_hash,
 };
 use crate::schemas::{
     DocOutcome, DocStatus, FieldError, NodeOutcome, NodeStatus, RememberInput, RememberOutcome,
@@ -38,6 +39,7 @@ pub(super) struct PlannedEntity {
     pub name: Option<String>,
     pub aliases: Vec<String>,
     pub summary: Option<String>,
+    pub status: Option<ThreadStatus>,
 }
 
 pub(super) enum Endpoint {
@@ -115,6 +117,29 @@ fn endpoint(given: &str, entities: &[PlannedEntity]) -> Result<Endpoint, Issue> 
     }
 }
 
+// Reads the raw author: the planned document falls back to `agent` on an invalid one.
+fn check_status_source(input: &RememberInput, entities: &[PlannedEntity], issues: &mut Issues) {
+    let by_agent = input
+        .author
+        .as_deref()
+        .map_or(Ok(Author::Agent), str::parse::<Author>)
+        == Ok(Author::Agent);
+    for (i, _) in entities
+        .iter()
+        .enumerate()
+        .filter(|(_, e)| e.status.is_some())
+    {
+        let issue = if input.text.is_none() {
+            Issue::new(ErrorCode::FieldWithoutText, "only valid together with text")
+        } else if by_agent {
+            Issue::new(ErrorCode::UserOnly, "status needs `author: \"user\"`")
+        } else {
+            continue;
+        };
+        issues.add(format!("entities[{i}].status"), issue);
+    }
+}
+
 impl MemoryService {
     pub(super) fn plan(&self, input: &RememberInput) -> Result<Plan, Vec<FieldError>> {
         let mut issues = Issues::default();
@@ -126,6 +151,7 @@ impl MemoryService {
             .enumerate()
             .map(|(i, e)| self.plan_entity(i, e, &mut issues))
             .collect();
+        check_status_source(input, &entities, &mut issues);
         for (j, e) in entities.iter().enumerate() {
             let twin = entities[..j].iter().any(|p| {
                 p.node_type == e.node_type
@@ -229,7 +255,18 @@ impl MemoryService {
             .node_type
             .parse::<NodeType>()
             .map_err(|_| node_type_issue(&e.node_type));
-        let node_type = issues.take(at("type"), node_type).unwrap_or(NodeType::Item);
+        let node_type = issues.take(at("type"), node_type);
+        let status = e
+            .status
+            .as_deref()
+            .and_then(|s| issues.take(at("status"), s.parse::<ThreadStatus>()));
+        if status.is_some() && node_type.is_some_and(|t| t != NodeType::OpenThread) {
+            issues.add(
+                at("status"),
+                Issue::new(ErrorCode::TypeMismatch, "only an OpenThread has a status"),
+            );
+        }
+        let node_type = node_type.unwrap_or(NodeType::Item);
         let key = e.reference.as_deref().and_then(|r| {
             let parsed = parse_handle(r).and_then(|(kind, key)| match kind {
                 HandleKind::Node => Ok(key),
@@ -264,6 +301,7 @@ impl MemoryService {
             name,
             aliases,
             summary,
+            status,
         }
     }
 
@@ -390,6 +428,17 @@ impl MemoryService {
                     name: n.name,
                     new: false,
                 },
+                None if e.status.is_some() => {
+                    issues.add(
+                        format!("{path}.status"),
+                        Issue::new(
+                            ErrorCode::UnknownThread,
+                            "no thread has this name or alias; find it with recall and use `ref`",
+                        ),
+                    );
+                    slots.push(None);
+                    continue;
+                }
                 None => {
                     let id = Uuid::now_v7();
                     let name = e.name.clone().unwrap_or_default();
@@ -461,10 +510,10 @@ struct Writer<'a> {
 }
 
 impl Writer<'_> {
-    async fn record(&mut self, change: Change) -> Result<(), StorageError> {
-        self.svc.record(&mut *self.tx, change).await?;
+    async fn record(&mut self, change: Change) -> Result<Hlc, StorageError> {
+        let hlc = self.svc.record(&mut *self.tx, change).await?;
         self.changes += 1;
-        Ok(())
+        Ok(hlc)
     }
 }
 
@@ -562,11 +611,15 @@ impl MemoryService {
                     set: NodeFields {
                         name: None,
                         summary: Some(s.clone()),
+                        status: None,
                     },
                 },
             ))
             .await?;
             changed = true;
+        }
+        if let Some(status) = e.status {
+            changed |= self.write_status(w, r.id, status).await?;
         }
         for alias in &e.aliases {
             let norm = fold(alias);
@@ -596,6 +649,35 @@ impl MemoryService {
             .await?;
         }
         Ok(outcome_status(r.new, changed))
+    }
+
+    /// Opening always records, to move the statement time; a second close keeps the first date.
+    async fn write_status(
+        &self,
+        w: &mut Writer<'_>,
+        id: Uuid,
+        status: ThreadStatus,
+    ) -> Result<bool, StorageError> {
+        let closed = |s: ThreadStatement| s.status == ThreadStatus::Closed;
+        if status == ThreadStatus::Closed && w.tx.thread_statement(id).await?.is_some_and(closed) {
+            return Ok(false);
+        }
+        let hlc = w
+            .record(Change::NodeUpdate(
+                id,
+                NodeSet {
+                    v: STATUS_V,
+                    set: NodeFields {
+                        status: Some(status),
+                        ..NodeFields::default()
+                    },
+                },
+            ))
+            .await?;
+        let at_ms = hlc.ms as i64;
+        w.tx.set_thread_statement(id, ThreadStatement { status, at_ms })
+            .await?;
+        Ok(true)
     }
 
     async fn write_link(

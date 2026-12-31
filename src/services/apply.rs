@@ -38,8 +38,9 @@ impl MemoryService {
         if let Some(cursor) = cursor {
             tx.set_pull_cursor(cursor).await?;
         }
-        tx.commit().await?;
+        // Before the commit: a local write that starts after it must tick later than these records.
         self.clock.observe(newest);
+        tx.commit().await?;
         self.semantic.apply(Vec::new(), &dropped);
         self.purge_if_pending().await;
         tracing::info!(

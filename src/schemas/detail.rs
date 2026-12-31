@@ -27,6 +27,9 @@ pub struct NodeDetail {
     pub name: String,
     pub node_type: NodeType,
     pub summary: Option<String>,
+    /// UTC day, only for a closed thread.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub closed_on: Option<String>,
     pub aliases: Vec<String>,
     pub links: Vec<CardEdge>,
     pub redirected_from: Option<String>,
@@ -48,6 +51,8 @@ pub enum HistoryEvent {
         alias: String,
     },
     Merged,
+    Closed,
+    Reopened,
     DocumentLinked {
         document: Option<DocumentRef>,
     },
@@ -210,5 +215,44 @@ mod tests {
             ..entry
         };
         assert_eq!(serde_json::to_value(&merged).unwrap()["kind"], "merged");
+        for (event, kind) in [
+            (HistoryEvent::Closed, "closed"),
+            (HistoryEvent::Reopened, "reopened"),
+        ] {
+            let entry = HistoryEntry {
+                event,
+                ..merged.clone()
+            };
+            assert_eq!(
+                serde_json::to_value(&entry).unwrap(),
+                json!({"at": 1_783_242_000_250_i64, "device": "cloud", "merged": false,
+                       "kind": kind})
+            );
+        }
+    }
+
+    #[test]
+    fn closed_on_is_left_out_when_absent() {
+        let mut node = NodeDetail {
+            handle: "n:aaaaaa".into(),
+            name: "Alder".into(),
+            node_type: NodeType::OpenThread,
+            summary: None,
+            closed_on: None,
+            aliases: vec![],
+            links: vec![],
+            redirected_from: None,
+        };
+        assert!(
+            serde_json::to_value(&node)
+                .unwrap()
+                .get("closed_on")
+                .is_none()
+        );
+        node.closed_on = Some("2026-12-31".into());
+        assert_eq!(
+            serde_json::to_value(&node).unwrap()["closed_on"],
+            "2026-12-31"
+        );
     }
 }

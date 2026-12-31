@@ -4,9 +4,9 @@ use sqlx::postgres::PgRow;
 use sqlx::{PgExecutor, PgPool, Row};
 use uuid::Uuid;
 
-use super::{node_ref, parse_col, uuid_col};
+use super::{node_ref, parse_col, thread_statement, uuid_col};
 use crate::domain::{Hlc, PersonaSection};
-use crate::storage::{BriefRows, PersonaRow, SelfRow, StorageError, TermRow};
+use crate::storage::{BriefRows, DocDate, PersonaRow, SelfRow, StorageError, TermRow, ThreadRow};
 
 fn persona_row(row: &PgRow) -> Result<PersonaRow, StorageError> {
     let rev = parse_col::<String>(row, "updated_hlc", "bad hlc in persona")?;
@@ -94,6 +94,7 @@ pub(super) async fn brief(pool: &PgPool) -> Result<BriefRows, StorageError> {
             })
         })
         .collect::<Result<_, StorageError>>()?;
+    let threads = open_threads(pool).await?;
     let counts = sqlx::query(
         "SELECT (SELECT count(*) FROM nodes WHERE deleted_at IS NULL) AS nodes, \
          (SELECT count(*) FROM documents WHERE deleted_at IS NULL) AS docs",
@@ -104,9 +105,50 @@ pub(super) async fn brief(pool: &PgPool) -> Result<BriefRows, StorageError> {
         persona,
         self_node,
         terms,
+        threads,
         nodes: counts.try_get::<i64, _>("nodes")? as u64,
         docs: counts.try_get::<i64, _>("docs")? as u64,
     })
+}
+
+async fn open_threads(pool: &PgPool) -> Result<Vec<ThreadRow>, StorageError> {
+    let thread_rows = sqlx::query(
+        "SELECT id, handle, type, name, summary, created_at, thread_status, thread_stated_at \
+         FROM nodes WHERE type = 'OpenThread' AND deleted_at IS NULL \
+         AND COALESCE(thread_status, 'open') = 'open'",
+    )
+    .fetch_all(pool)
+    .await?;
+    let doc_rows = sqlx::query(
+        "SELECT nd.node_id, d.occurred_at, d.created_at FROM node_documents nd \
+         JOIN nodes n ON n.id = nd.node_id JOIN documents d ON d.id = nd.document_id \
+         WHERE n.type = 'OpenThread' AND COALESCE(n.thread_status, 'open') = 'open' \
+         AND n.deleted_at IS NULL AND nd.deleted_at IS NULL AND d.deleted_at IS NULL",
+    )
+    .fetch_all(pool)
+    .await?;
+    let mut docs: HashMap<Uuid, Vec<DocDate>> = HashMap::new();
+    for r in &doc_rows {
+        docs.entry(uuid_col(r, "node_id")?)
+            .or_default()
+            .push(DocDate {
+                occurred_at: r.try_get("occurred_at")?,
+                created_at: r.try_get("created_at")?,
+            });
+    }
+    thread_rows
+        .iter()
+        .map(|r| {
+            let node = node_ref(r)?;
+            Ok(ThreadRow {
+                docs: docs.remove(&node.id).unwrap_or_default(),
+                node,
+                summary: r.try_get("summary")?,
+                created_at: r.try_get("created_at")?,
+                statement: thread_statement(r)?,
+            })
+        })
+        .collect()
 }
 
 pub(super) async fn dismissed(

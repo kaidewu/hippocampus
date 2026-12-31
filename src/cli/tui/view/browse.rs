@@ -301,10 +301,20 @@ fn card_items(
     d: &Detail,
     inner: usize,
 ) -> (Vec<ListItem<'static>>, Option<usize>) {
+    let mark = card
+        .closed_on
+        .as_ref()
+        .map(|day| format!("Closed {day}  "))
+        .unwrap_or_default();
+    // A closed row also gives back the list's "> " gutter, so that the handle stays whole.
+    let fixed = match mark.chars().count() {
+        0 => 24,
+        n => 26 + n,
+    };
     let mut items = vec![header(format!(
-        "[{}]  {}  {}",
+        "[{}]  {mark}{}  {}",
         card.node_type.as_str(),
-        clip(&card.name, inner.saturating_sub(24).max(8)),
+        clip(&card.name, inner.saturating_sub(fixed).max(8)),
         card.handle
     ))];
     if !card.aliases.is_empty() {
@@ -478,6 +488,36 @@ mod tests {
         assert!(t.contains("Links (1)") && t.contains("-> member  [Person]  n:bbbbbb  Pia Lund"));
         assert!(t.contains("Documents (1)") && t.contains("d:cccccc"));
         assert!(t.contains("Enter follow  Esc back"));
+    }
+
+    #[test]
+    fn closed_thread_card_shows_its_date_at_any_width() {
+        let mut thread = card();
+        thread.node_type = crate::domain::NodeType::OpenThread;
+        thread.name = "Invented ".to_owned() + &"extraordinarily-long-name".repeat(8);
+        let row = |c: &NodeCard, w| {
+            rows(&open_detail(ReadOutput::Node(c.clone())), w, 24)
+                .into_iter()
+                .find(|l| l.contains("[OpenThread]"))
+                .unwrap_or_default()
+        };
+        let open = row(&thread, 60);
+        assert!(!open.contains("Closed"), "{open}");
+        // The open row is as before, where the list gutter cuts two characters off the handle.
+        let wide = format!(
+            "[OpenThread]  {}  n:aaaa│",
+            clip(&thread.name, 100 - 4 - 24)
+        );
+        assert!(row(&thread, 100).contains(&wide));
+        thread.closed_on = Some("2026-12-31".into());
+        for w in [60, 100] {
+            let line = row(&thread, w);
+            assert!(
+                line.contains("[OpenThread]  Closed 2026-12-31  Invented"),
+                "{line}"
+            );
+            assert!(line.contains("n:aaaaaa") && line.contains('…'), "{line}");
+        }
     }
 
     #[test]

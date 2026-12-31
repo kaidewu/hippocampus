@@ -7,7 +7,7 @@ use uuid::Uuid;
 
 use super::memory::{Candidate, Pick, ServiceError, field_error, now_ms, pick};
 use super::semantic::SemanticService;
-use crate::domain::types::MAX_FOCUS;
+use crate::domain::types::{MAX_FOCUS, ThreadStatement};
 use crate::domain::{ErrorCode, HandleKind, Issue, fold, parse_handle};
 use crate::mcp::render_recall::{MORE_EXCERPT_CHARS, SUMMARY_CHARS, clip};
 use crate::recall::EmbedKind;
@@ -149,6 +149,7 @@ fn node_out(card: &NodeCardRows, handle: String) -> RecallNode {
         node_type: card.node.node_type,
         aliases: card.aliases.clone(),
         summary: card.summary.clone(),
+        closed_on: card.statement.as_ref().and_then(ThreadStatement::closed_on),
     }
 }
 

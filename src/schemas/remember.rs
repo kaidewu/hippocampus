@@ -42,6 +42,10 @@ pub struct EntityInput {
     pub aliases: Vec<String>,
     /// Spanish summary that replaces the stored one; condense, never append.
     pub summary: Option<String>,
+    /// "open" or "closed", only on an existing OpenThread, with `text` and `author: "user"`:
+    /// "closed" when the user says it is resolved, "open" when they reopen it or say it is still
+    /// open. Only the user's own statement closes a thread, never your judgment.
+    pub status: Option<String>,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]

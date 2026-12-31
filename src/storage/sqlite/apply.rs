@@ -536,10 +536,13 @@ pub(super) async fn clear_group_state(
             .bind(m)
             .execute(&mut *c)
             .await?;
-        sqlx::query("UPDATE nodes SET summary = NULL WHERE id = ?1")
-            .bind(m)
-            .execute(&mut *c)
-            .await?;
+        sqlx::query(
+            "UPDATE nodes SET summary = NULL, thread_status = NULL, thread_stated_at = NULL \
+             WHERE id = ?1",
+        )
+        .bind(m)
+        .execute(&mut *c)
+        .await?;
     }
     Ok(())
 }

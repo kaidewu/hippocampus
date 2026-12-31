@@ -4,7 +4,9 @@ use uuid::Uuid;
 use super::apply::logged;
 use super::document_row;
 use crate::domain::LangTag;
-use crate::storage::{HistoryKey, NodeHistoryRows, OriginalText, RelationRow, StorageError};
+use crate::storage::{
+    HistoryKey, LoggedChange, NodeHistoryRows, OriginalText, RelationRow, StorageError,
+};
 
 // ponytail: the edge leg scans every edge/create row and parses its JSON per request; add a
 // (entity, op) partial index per engine if history gets slow.
@@ -19,6 +21,12 @@ SELECT seq, change_id, device_id, hlc, entity, entity_id, op, payload FROM chang
 WHERE entity_id IN (SELECT id FROM keys) AND payload <> 'null' AND op <> 'redact' \
   AND ($2 IS NULL OR (hlc, seq) < ($2, $3)) \
 ORDER BY hlc DESC, seq DESC LIMIT $4";
+
+const STATEMENTS: &str = "\
+WITH grp(id) AS (SELECT $1::uuid UNION SELECT loser_id FROM node_redirects WHERE survivor_id = $1) \
+SELECT seq, change_id, device_id, hlc, entity, entity_id, op, payload FROM changes \
+WHERE entity = 'node' AND op = 'update' AND entity_id IN (SELECT id FROM grp) \
+  AND payload <> 'null' AND payload::jsonb #>> '{set,status}' IS NOT NULL";
 
 // One statement: with separate reads, a forget in between would turn "forgotten" into "none".
 // The stamp names the winning create change, which after a merge carries another edge id.
@@ -38,6 +46,14 @@ WHERE e.id = $1 AND e.deleted_at IS NULL";
 const LOSERS: &str = "SELECT loser_id FROM node_redirects WHERE survivor_id = $1";
 const ORIGINAL: &str = "SELECT lang, text FROM originals \
      WHERE entity_id = $1 AND entity = 'document' AND field = 'text'";
+
+pub(super) async fn thread_statements(
+    pool: &PgPool,
+    node: Uuid,
+) -> Result<Vec<LoggedChange>, StorageError> {
+    let rows = sqlx::query(STATEMENTS).bind(node).fetch_all(pool).await?;
+    rows.iter().map(logged).collect()
+}
 
 pub(super) async fn node_history(
     pool: &PgPool,

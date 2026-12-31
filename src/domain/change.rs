@@ -4,12 +4,13 @@ use uuid::Uuid;
 use super::hlc::Hlc;
 use super::types::{
     AttachmentOwner, Author, DocKind, EdgeType, LangTag, NodeType, OriginalEntity, OriginalField,
-    PersonaSection,
+    PersonaSection, ThreadStatus,
 };
 
 pub const PAYLOAD_V: u8 = 1;
 pub const REDACT_V: u8 = 2;
 pub const RENAME_V: u8 = 2;
+pub const STATUS_V: u8 = 3;
 pub const SCRUBBED_PAYLOAD: &str = "null";
 
 #[derive(Debug, thiserror::Error)]
@@ -28,6 +29,7 @@ pub enum StampField {
     Content,
     Row,
     Create,
+    Status,
     Original(OriginalField),
 }
 
@@ -40,6 +42,7 @@ impl StampField {
             StampField::Content => "content",
             StampField::Row => "row",
             StampField::Create => "create",
+            StampField::Status => "status",
             StampField::Original(OriginalField::Name) => "original:name",
             StampField::Original(OriginalField::Summary) => "original:summary",
             StampField::Original(OriginalField::Note) => "original:note",
@@ -79,6 +82,8 @@ pub struct NodeFields {
     pub name: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub summary: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub status: Option<ThreadStatus>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -361,14 +366,15 @@ impl Change {
         let supported = if op == "redact" {
             v == PAYLOAD_V || v == REDACT_V
         } else {
-            v == PAYLOAD_V || (entity == "node" && op == "update" && v == RENAME_V)
+            v == PAYLOAD_V
+                || (entity == "node" && op == "update" && (v == RENAME_V || v == STATUS_V))
         };
         if !supported {
             return Err(unsupported(v));
         }
         Ok(match (entity, op) {
             ("node", "create") => Change::NodeCreate(id, parse(payload, entity)?),
-            ("node", "update") => Change::NodeUpdate(id, parse(payload, entity)?),
+            ("node", "update") => Change::NodeUpdate(id, parse_node_set(payload, entity)?),
             ("node", "add_alias") => Change::NodeAddAlias(id, parse(payload, entity)?),
             ("node", "merge") => Change::NodeMerge(id, parse(payload, entity)?),
             ("document", "create") => Change::DocumentCreate(id, parse(payload, entity)?),
@@ -406,6 +412,7 @@ impl Change {
             Change::NodeUpdate(_, p) => later(p.set.name.is_some(), StampField::Name)
                 .into_iter()
                 .chain(later(p.set.summary.is_some(), StampField::Summary))
+                .chain(later(p.set.status.is_some(), StampField::Status))
                 .collect(),
             Change::DocumentCreate(..) | Change::BlobCreate(..) => create.into_iter().collect(),
             Change::EdgeCreate(_, p) => create
@@ -465,6 +472,18 @@ fn parse<T: serde::de::DeserializeOwned>(
     serde_json::from_str(payload).map_err(|_| ChangeError::Malformed(what))
 }
 
+// A status travels alone, so a v3 record never renames or resummarizes a node.
+fn parse_node_set(payload: &str, what: &'static str) -> Result<NodeSet, ChangeError> {
+    let p: NodeSet = parse(payload, what)?;
+    let status_only = p.set.status.is_some() && p.set.name.is_none() && p.set.summary.is_none();
+    let valid = if p.v == STATUS_V {
+        status_only
+    } else {
+        p.set.status.is_none()
+    };
+    valid.then_some(p).ok_or(ChangeError::Malformed(what))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -502,6 +521,7 @@ mod tests {
             set: NodeFields {
                 name: None,
                 summary: Some("Friend".into()),
+                status: None,
             },
         };
         case(
@@ -715,6 +735,7 @@ mod tests {
             set: NodeFields {
                 name: None,
                 summary: Some("x".into()),
+                status: None,
             },
         };
         let json = Change::NodeUpdate(A, set.clone()).payload_json().unwrap();
@@ -741,6 +762,7 @@ mod tests {
                     set: NodeFields {
                         name: None,
                         summary: Some("x".into()),
+                        status: None,
                     },
                 },
             ),
@@ -948,8 +970,43 @@ mod tests {
         assert!(
             matches!(got, Ok(Change::NodeUpdate(_, p)) if p.set.name.as_deref() == Some("Alerce"))
         );
-        let v3 = Change::from_parts("node", "update", A, r#"{"v":3,"set":{}}"#);
-        assert!(matches!(v3, Err(ChangeError::Unsupported { v: 3, .. })));
+        let v4 = Change::from_parts("node", "update", A, r#"{"v":4,"set":{}}"#);
+        assert!(matches!(v4, Err(ChangeError::Unsupported { v: 4, .. })));
+    }
+
+    #[test]
+    fn status_is_a_v3_update_on_its_own() {
+        let change = Change::NodeUpdate(
+            A,
+            NodeSet {
+                v: STATUS_V,
+                set: NodeFields {
+                    status: Some(ThreadStatus::Closed),
+                    ..NodeFields::default()
+                },
+            },
+        );
+        let json = r#"{"v":3,"set":{"status":"closed"}}"#;
+        assert_eq!(change.payload_json().unwrap(), json);
+        assert_eq!(
+            Change::from_parts("node", "update", A, json).unwrap(),
+            change
+        );
+        assert_eq!(
+            change.stamp_slots(),
+            [(StampField::Status, StampRule::Later)]
+        );
+        for bad in [
+            r#"{"v":1,"set":{"status":"closed"}}"#,
+            r#"{"v":2,"set":{"status":"closed"}}"#,
+            r#"{"v":3,"set":{}}"#,
+            r#"{"v":3,"set":{"status":"done"}}"#,
+            r#"{"v":3,"set":{"status":"closed","summary":"x"}}"#,
+            r#"{"v":3,"set":{"status":"closed","name":"x"}}"#,
+        ] {
+            let got = Change::from_parts("node", "update", A, bad);
+            assert!(matches!(got, Err(ChangeError::Malformed("node"))), "{bad}");
+        }
     }
 
     #[test]

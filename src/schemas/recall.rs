@@ -67,6 +67,8 @@ pub struct RecallNode {
     pub node_type: NodeType,
     pub aliases: Vec<String>,
     pub summary: Option<String>,
+    /// UTC date, only for a closed thread.
+    pub closed_on: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
