@@ -1,31 +1,40 @@
 use std::io::{self, BufRead, IsTerminal, Write};
 use std::net::IpAddr;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use clap::{Args, Subcommand, ValueEnum};
 
+use super::cloud_relink::{self, RelinkArgs};
 use super::config::ConfigFile;
-use super::{CliError, bootstrap};
-use crate::domain::{AGENT_K_MARKER, CloudUrl, marker_id, std_resolve, well_formed_device};
+use super::{CliError, bootstrap, cloud_ca};
+use crate::domain::{
+    AGENT_K_MARKER, CloudUrl, Fingerprint, marker_id, std_resolve, well_formed_device,
+};
 use crate::schemas::config::CloudLink;
 use crate::schemas::{ErrorBody, LinkRequest, LinkResponse};
 use crate::storage::blob::BlobStore;
 use crate::storage::sqlite::{SqliteStorage, changes_is_empty, create_dir};
 use crate::storage::{Storage, StorageError};
 use crate::sync::client::SyncClient;
+use crate::sync::first_contact::{Confirm, TrustError, TrustSteps};
+use crate::sync::trust::CloudTrust;
 
 const MAX_PASSWORD_BYTES: usize = 256;
 const MAX_NAME_CHARS: usize = 64;
-const REQUEST_TIMEOUT: Duration = Duration::from_secs(15);
+pub(super) const REQUEST_TIMEOUT: Duration = Duration::from_secs(15);
 
 #[derive(Debug, Subcommand)]
 pub enum CloudCmd {
     /// Link this device to a cloud and store its device token.
     Link(LinkArgs),
+    /// Move this linked device to another cloud address and replace its token (service must be stopped).
+    Relink(RelinkArgs),
     /// Resume or repeat the replay from the cloud (service must be stopped).
     Bootstrap,
+    /// Write the stored certificate authority to a new file.
+    Ca { file: PathBuf },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
@@ -48,6 +57,9 @@ pub struct LinkArgs {
     /// What to do with local data: merge into the cloud, replace it (backup kept) or abort.
     #[arg(long, value_enum)]
     pub existing: Option<Existing>,
+    /// SHA-256 of the cloud's authority, as its log shows it; nothing is asked.
+    #[arg(long)]
+    pub fingerprint: Option<Fingerprint>,
 }
 
 pub fn run(cmd: CloudCmd) -> Result<(), CliError> {
@@ -56,13 +68,7 @@ pub fn run(cmd: CloudCmd) -> Result<(), CliError> {
     let out = &mut io::stdout();
     match cmd {
         CloudCmd::Link(args) => {
-            let ask = || {
-                if args.password_stdin {
-                    read_password_line(io::stdin().lock())
-                } else {
-                    terminal_password(|| rpassword::prompt_password("admin password: "))
-                }
-            };
+            let ask = || ask_password(args.password_stdin);
             let choose = |pending| {
                 choose_existing(
                     pending,
@@ -71,10 +77,41 @@ pub fn run(cmd: CloudCmd) -> Result<(), CliError> {
                     io::stdout(),
                 )
             };
-            link_with(&file, &args, std_resolve, ask, choose, tty, out)
+            let mut confirm = ask_authority;
+            let steps = terminal_steps(args.password_stdin, &mut confirm);
+            link_over(&file, &args, std_resolve, steps, ask, choose, tty, out)
+        }
+        CloudCmd::Relink(args) => {
+            let ask = || ask_password(args.password_stdin);
+            let mut confirm = ask_authority;
+            let steps = terminal_steps(args.password_stdin, &mut confirm);
+            cloud_relink::relink_over(&file, &args, std_resolve, steps, ask, out)
         }
         CloudCmd::Bootstrap => bootstrap_with(&file, tty, out),
+        CloudCmd::Ca { file: target } => {
+            Ok(cloud_ca::export(&file.load_or_default()?, &target, out)?)
+        }
     }
+}
+
+fn ask_password(from_stdin: bool) -> Result<String, CliError> {
+    if from_stdin {
+        read_password_line(io::stdin().lock())
+    } else {
+        terminal_password(|| rpassword::prompt_password("admin password: "))
+    }
+}
+
+fn ask_authority(url: &CloudUrl, shown: Fingerprint) -> io::Result<bool> {
+    confirm_authority(url, shown, io::stdin().lock(), io::stderr())
+}
+
+fn terminal_steps(password_stdin: bool, confirm: Confirm<'_>) -> TrustSteps<'_> {
+    let mut steps = TrustSteps::unattended();
+    if io::stdin().is_terminal() && !password_stdin {
+        steps.confirm = Some(confirm);
+    }
+    steps
 }
 
 pub fn choose_existing(
@@ -105,6 +142,22 @@ pub fn choose_existing(
             _ => {}
         }
     }
+}
+
+pub fn confirm_authority(
+    url: &CloudUrl,
+    shown: Fingerprint,
+    mut input: impl BufRead,
+    mut prompt: impl Write,
+) -> io::Result<bool> {
+    write!(
+        prompt,
+        "{url} has its own certificate authority.\nfingerprint: {shown}\ncompare it with the cloud's log. Type yes to trust it: "
+    )?;
+    prompt.flush()?;
+    let mut line = String::new();
+    input.read_line(&mut line)?;
+    Ok(line.trim() == "yes")
 }
 
 pub fn read_password_line(mut input: impl BufRead) -> Result<String, CliError> {
@@ -142,6 +195,24 @@ pub fn link_with<R>(
 where
     R: Fn(&str, u16) -> io::Result<Vec<IpAddr>>,
 {
+    let steps = TrustSteps::unattended();
+    link_over(file, args, resolve, steps, ask_password, choose, tty, out)
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn link_over<R>(
+    file: &ConfigFile,
+    args: &LinkArgs,
+    resolve: R,
+    steps: TrustSteps<'_>,
+    ask_password: impl FnOnce() -> Result<String, CliError>,
+    choose: impl FnOnce(u64) -> Result<Existing, CliError>,
+    tty: bool,
+    out: &mut (impl Write + Send),
+) -> Result<(), CliError>
+where
+    R: Fn(&str, u16) -> io::Result<Vec<IpAddr>>,
+{
     let mut config = file.load_or_default()?;
     if let Some(cloud) = &config.cloud {
         return Err(CliError::AlreadyLinked(cloud.url.clone()));
@@ -153,6 +224,16 @@ where
             "name must be 1 to {MAX_NAME_CHARS} printable characters"
         )));
     }
+    // Before the database is opened: refusing the authority must leave nothing behind.
+    let public = steps.public.clone();
+    let authority = match steps.establish(&url, args.fingerprint) {
+        Err(e @ TrustError::Declined) => {
+            writeln!(out, "{e}")?;
+            return Ok(());
+        }
+        established => established?,
+    };
+    let trust = authority.as_ref().map_or(public, CloudTrust::only);
     let rt = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()?;
@@ -172,7 +253,7 @@ where
         return Ok(());
     }
     let password = ask_password()?;
-    let issued = request_link(&url, &password, &args.name)?;
+    let issued = request_link(&url, &password, &args.name, &trust)?;
     if !well_formed_device(&issued.token) {
         return Err(CliError::Link("cloud returned a malformed token".into()));
     }
@@ -180,8 +261,9 @@ where
         url: url.to_string(),
         token: issued.token,
         token_id: issued.token_id,
+        authority,
     };
-    let client = SyncClient::new(&link)?;
+    let client = SyncClient::with_trust(&link, &trust)?;
     match existing {
         Some(Existing::Merge) => {
             let local = rt.block_on(storage.has_change(marker_id(AGENT_K_MARKER)))?;
@@ -199,7 +281,7 @@ where
     }
     config.cloud = Some(link.clone());
     file.save(&config)?;
-    rt.block_on(bootstrap::run(Arc::new(storage), &link, &db, tty, out))?;
+    rt.block_on(bootstrap::run(Arc::new(storage), client, &db, tty, out))?;
     writeln!(
         out,
         "linked as {}; config {}; start the service (hippocampus serve or hippocampus service install)",
@@ -223,7 +305,8 @@ pub fn bootstrap_with(
         .build()?;
     let db = config.db_path()?;
     let storage = rt.block_on(open_exclusive(&db))?;
-    rt.block_on(bootstrap::run(Arc::new(storage), &link, &db, tty, out))
+    let client = SyncClient::new(&link)?;
+    rt.block_on(bootstrap::run(Arc::new(storage), client, &db, tty, out))
 }
 
 fn marker_error(e: crate::sync::client::SyncError) -> CliError {
@@ -239,7 +322,7 @@ fn now_secs() -> i64 {
         .map_or(0, |d| d.as_secs() as i64)
 }
 
-async fn open_exclusive(db: &Path) -> Result<SqliteStorage, CliError> {
+pub(super) async fn open_exclusive(db: &Path) -> Result<SqliteStorage, CliError> {
     SqliteStorage::open(db).await.map_err(|e| match e {
         StorageError::Locked { .. } => CliError::ServiceRunning,
         e => CliError::Storage(e),
@@ -312,23 +395,25 @@ fn valid_name(name: &str) -> bool {
     (1..=MAX_NAME_CHARS).contains(&name.chars().count()) && !name.chars().any(char::is_control)
 }
 
-fn request_link(url: &CloudUrl, password: &str, name: &str) -> Result<LinkResponse, CliError> {
+fn request_link(
+    url: &CloudUrl,
+    password: &str,
+    name: &str,
+    trust: &CloudTrust,
+) -> Result<LinkResponse, CliError> {
     let body = serde_json::to_string(&LinkRequest {
         password: password.to_owned(),
         name: name.to_owned(),
     })?;
-    let agent: ureq::Agent = ureq::Agent::config_builder()
-        .timeout_global(Some(REQUEST_TIMEOUT))
-        .http_status_as_error(false)
-        .max_redirects(0)
-        .proxy(None)
-        .build()
-        .into();
-    let mut response = agent
+    let mut response = trust
+        .agent(None, REQUEST_TIMEOUT)
         .post(format!("{url}/v1/link"))
         .header("Content-Type", "application/json")
         .send(body)
-        .map_err(|_| CliError::Transport)?;
+        .map_err(|e| match TrustError::from(&e) {
+            TrustError::Unreachable => CliError::Transport,
+            certificate => certificate.into(),
+        })?;
     let status = response.status().as_u16();
     let text = response
         .body_mut()
@@ -337,16 +422,21 @@ fn request_link(url: &CloudUrl, password: &str, name: &str) -> Result<LinkRespon
     match status {
         200 => serde_json::from_str(&text)
             .map_err(|_| CliError::Link("cloud returned an unreadable answer".into())),
-        401 => Err(CliError::Link("wrong admin password".into())),
-        429 => {
-            let secs = serde_json::from_str::<ErrorBody>(&text)
-                .ok()
-                .and_then(|b| b.retry_after_secs);
-            Err(CliError::Link(match secs {
-                Some(n) => format!("too many attempts, retry in {n} s"),
-                None => "too many attempts, retry later".into(),
-            }))
-        }
+        401 | 429 => Err(refusal(status, &text)),
         other => Err(CliError::Link(format!("cloud answered {other}"))),
     }
+}
+
+/// The 401 and 429 answers of a route that takes the admin password.
+pub(super) fn refusal(status: u16, text: &str) -> CliError {
+    if status == 401 {
+        return CliError::Link("wrong admin password".into());
+    }
+    let secs = serde_json::from_str::<ErrorBody>(text)
+        .ok()
+        .and_then(|b| b.retry_after_secs);
+    CliError::Link(match secs {
+        Some(n) => format!("too many attempts, retry in {n} s"),
+        None => "too many attempts, retry later".into(),
+    })
 }

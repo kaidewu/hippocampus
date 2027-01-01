@@ -251,7 +251,7 @@ fn render_not_linked() {
     );
     assert_eq!(
         HALTED,
-        "sync stopped: the cloud rejected the device token; link again"
+        "the cloud rejected the device token; stop the service and run: hippocampus cloud relink <url>"
     );
 }
 

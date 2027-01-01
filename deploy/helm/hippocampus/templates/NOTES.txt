@@ -6,3 +6,11 @@ Admin password:
 The Secret is authoritative: rotate by editing it, then kubectl rollout restart deploy/{{ include "hippocampus.fullname" . }}.
 
 LAN only. The Service is {{ .Values.service.type }}; expose it on a LAN-only address, never a public interface.
+{{- if (.Values.tls).enabled }}
+
+TLS is on. Read the authority fingerprint in the log (a certificate from a public authority has none):
+  kubectl logs deploy/{{ include "hippocampus.fullname" . }} -n {{ .Release.Namespace }} | grep "tls on"
+{{- else if or (.Values.tls).hosts (.Values.tls).existingSecret }}
+
+WARNING: TLS is off, so the cloud serves plain HTTP. tls.hosts and tls.existingSecret are ignored until tls.enabled is true.
+{{- end }}

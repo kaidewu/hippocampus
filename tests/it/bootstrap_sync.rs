@@ -404,6 +404,7 @@ async fn blob_phase_unauthorized_halts() {
         url: format!("http://{addr}"),
         token: "hpd_fake".to_owned(),
         token_id: Uuid::from_u128(1),
+        authority: None,
     };
     let r = Replica::open().await;
     let blobs = BlobStore::beside(&r.path);

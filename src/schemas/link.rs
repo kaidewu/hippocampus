@@ -20,6 +20,24 @@ impl fmt::Debug for LinkRequest {
 }
 
 #[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RelinkRequest {
+    pub password: String,
+    pub token: String,
+    pub device_id: String,
+}
+
+impl fmt::Debug for RelinkRequest {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("RelinkRequest")
+            .field("password", &"<redacted>")
+            .field("token", &"<redacted>")
+            .field("device_id", &self.device_id)
+            .finish()
+    }
+}
+
+#[derive(Serialize, Deserialize)]
 pub struct LinkResponse {
     pub token_id: Uuid,
     pub token: String,

@@ -7,11 +7,16 @@ use uuid::Uuid;
 
 use super::lockout::Lockout;
 use super::memory::now_ms;
-use crate::domain::{AdminPassword, DeviceToken};
-use crate::storage::{CloudAuthStore, NewToken, RevokeOutcome, StorageError, TokenRow};
+use crate::domain::{AdminPassword, DeviceToken, well_formed_device};
+use crate::storage::sqlite::CLOUD_DEVICE_ID;
+use crate::storage::{
+    CloudAuthStore, NewToken, ReplaceOutcome, RevokeOutcome, StorageError, TokenReplacement,
+    TokenRow,
+};
 
 const MAX_PASSWORD_BYTES: usize = 256;
 const MAX_NAME_CHARS: usize = 64;
+const MAX_DEVICE_ID_BYTES: usize = 64;
 const HASHING_PERMITS: usize = 2;
 
 #[derive(Debug, thiserror::Error)]
@@ -36,6 +41,20 @@ pub enum LinkError {
     Invalid,
     #[error("internal error")]
     Internal,
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum RelinkError {
+    #[error(transparent)]
+    Link(#[from] LinkError),
+    #[error("unknown token")]
+    UnknownToken,
+}
+
+#[derive(Debug)]
+pub struct Relinked {
+    pub old: Uuid,
+    pub issued: Issued,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -90,6 +109,12 @@ fn verify_core(core: &str, phc: &str) -> Result<bool, AuthError> {
 
 fn valid_name(name: &str) -> bool {
     (1..=MAX_NAME_CHARS).contains(&name.chars().count()) && !name.chars().any(char::is_control)
+}
+
+fn valid_device_id(id: &str) -> bool {
+    (1..=MAX_DEVICE_ID_BYTES).contains(&id.len())
+        && id.bytes().all(|b| b.is_ascii_graphic())
+        && id != CLOUD_DEVICE_ID
 }
 
 impl AuthService {
@@ -163,15 +188,18 @@ impl AuthService {
         Ok(password)
     }
 
-    async fn check_password(&self, core: String) -> Result<bool, AuthError> {
+    /// The stored hash, if the password matches it.
+    async fn check_password(&self, core: String) -> Result<Option<String>, AuthError> {
         let phc = self
             .store
             .admin_phc()
             .await?
             .unwrap_or_else(|| self.dummy_phc.clone());
         let missing = phc == self.dummy_phc;
-        let ok = self.blocking(move || verify_core(&core, &phc)).await?;
-        Ok(ok && !missing)
+        let (ok, phc) = self
+            .blocking(move || Ok((verify_core(&core, &phc)?, phc)))
+            .await?;
+        Ok((ok && !missing).then_some(phc))
     }
 
     pub fn store(&self) -> Arc<dyn CloudAuthStore> {
@@ -179,20 +207,28 @@ impl AuthService {
     }
 
     pub async fn verify_admin(&self, password: &str) -> Result<(), LinkError> {
+        self.verified_phc(password).await.map(drop)
+    }
+
+    async fn verified_phc(&self, password: &str) -> Result<String, LinkError> {
         if password.len() > MAX_PASSWORD_BYTES {
             return Err(LinkError::Invalid);
         }
         let core = AdminPassword::normalize(password);
-        let verified = self
+        let mut verified = None;
+        let outcome = self
             .lockout
-            .run(Instant::now(), || self.check_password(core))
+            .run(Instant::now(), || {
+                let slot = &mut verified;
+                async move {
+                    *slot = self.check_password(core).await?;
+                    Ok::<_, AuthError>(slot.is_some())
+                }
+            })
             .await
             .map_err(|retry_after| LinkError::Locked { retry_after })?;
-        match verified {
-            Ok(true) => Ok(()),
-            Ok(false) => Err(LinkError::Unauthorized),
-            Err(e) => Err(internal(&e)),
-        }
+        outcome.map_err(|e| internal(&e))?;
+        verified.ok_or(LinkError::Unauthorized)
     }
 
     pub async fn change_password(
@@ -239,6 +275,44 @@ impl AuthService {
             .await
             .map_err(|e| internal(&e))?;
         Ok(Issued { token_id, token })
+    }
+
+    pub async fn relink(
+        &self,
+        password: &str,
+        token: &str,
+        device_id: &str,
+    ) -> Result<Relinked, RelinkError> {
+        if !well_formed_device(token) || !valid_device_id(device_id) {
+            return Err(LinkError::Invalid.into());
+        }
+        let verified_phc = self.verified_phc(password).await?;
+        let new = DeviceToken::generate().map_err(|_| LinkError::Internal)?;
+        let token_id = Uuid::now_v7();
+        let replacement = TokenReplacement {
+            presented: DeviceToken::digest_of(token),
+            verified_phc,
+            device_id: device_id.to_owned(),
+            token_id,
+            digest: new.digest(),
+            now: now_ms(),
+        };
+        let outcome = self
+            .store
+            .replace_token(&replacement)
+            .await
+            .map_err(|e| internal(&e))?;
+        match outcome {
+            ReplaceOutcome::Replaced { old } => Ok(Relinked {
+                old,
+                issued: Issued {
+                    token_id,
+                    token: new,
+                },
+            }),
+            ReplaceOutcome::UnknownToken => Err(RelinkError::UnknownToken),
+            ReplaceOutcome::PasswordChanged => Err(LinkError::Unauthorized.into()),
+        }
     }
 
     pub async fn list(&self) -> Result<Vec<TokenRow>, AuthError> {

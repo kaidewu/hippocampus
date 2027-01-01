@@ -59,6 +59,7 @@ impl Rig {
             name: "laptop".into(),
             password_stdin: true,
             existing: None,
+            fingerprint: None,
         }
     }
 
@@ -166,6 +167,7 @@ fn link_refuses_public_http() {
         name: "laptop".into(),
         password_stdin: true,
         existing: None,
+        fingerprint: None,
     };
     let public = |_: &str, _: u16| Ok(vec!["8.8.8.8".parse().unwrap()]);
     let mut asked = false;
@@ -215,6 +217,7 @@ fn link_refuses_already_linked() {
         .link(&file, &rig.args(), &rig.cloud.password)
         .unwrap_err();
     assert!(matches!(err, CliError::AlreadyLinked(_)));
+    assert!(err.to_string().contains("hippocampus cloud relink <url>"));
     assert_eq!(std::fs::read(file.path()).unwrap(), before);
 }
 

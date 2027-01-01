@@ -14,6 +14,7 @@ use crate::schemas::{
 };
 use crate::storage::StorageError;
 use crate::sync::ApplyError;
+use crate::sync::trust::{CloudTrust, certificate_error};
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 const GLOBAL_TIMEOUT: Duration = Duration::from_secs(60);
@@ -27,6 +28,8 @@ pub enum SyncError {
     Transport(#[from] TransportError),
     #[error("cloud unreachable (status {status:?})")]
     Unreachable { status: Option<u16> },
+    #[error("cloud certificate is not trusted")]
+    Certificate,
     #[error("cloud rejected the device token")]
     Unauthorized,
     #[error("cloud rejected the request (status {status})")]
@@ -48,6 +51,7 @@ impl SyncError {
         match self {
             SyncError::Transport(_) => SyncErrorKind::Transport,
             SyncError::Unreachable { .. } => SyncErrorKind::Unreachable,
+            SyncError::Certificate => SyncErrorKind::Certificate,
             SyncError::Unauthorized => SyncErrorKind::Unauthorized,
             SyncError::Rejected { .. } => SyncErrorKind::Rejected,
             SyncError::Unsupported | SyncError::Apply(ApplyError::Unsupported { .. }) => {
@@ -102,19 +106,19 @@ impl SyncClient {
     where
         R: Fn(&str, u16) -> io::Result<Vec<IpAddr>> + Send + Sync + 'static,
     {
-        let agent = ureq::Agent::config_builder()
-            .timeout_connect(Some(CONNECT_TIMEOUT))
-            .timeout_global(Some(GLOBAL_TIMEOUT))
-            .http_status_as_error(false)
-            .max_redirects(0)
-            .proxy(None)
-            .build()
-            .into();
+        Self::build(link, &CloudTrust::of(link), Arc::new(resolver))
+    }
+
+    pub fn with_trust(link: &CloudLink, trust: &CloudTrust) -> Result<Self, UrlError> {
+        Self::build(link, trust, Arc::new(std_resolve))
+    }
+
+    fn build(link: &CloudLink, trust: &CloudTrust, resolver: Resolver) -> Result<Self, UrlError> {
         Ok(Self {
             url: CloudUrl::parse(&link.url)?,
             token: link.token.clone(),
-            agent,
-            resolver: Arc::new(resolver),
+            agent: trust.agent(Some(CONNECT_TIMEOUT), GLOBAL_TIMEOUT),
+            resolver,
         })
     }
 
@@ -131,7 +135,7 @@ impl SyncClient {
             .header("Authorization", format!("Bearer {}", self.token))
             .header("Content-Type", "application/json")
             .send(body)
-            .map_err(|_| SyncError::Unreachable { status: None })?;
+            .map_err(transport)?;
         let reply: PushResponse = read_reply(response)?;
         check_version(reply.v)?;
         Ok(reply)
@@ -144,7 +148,7 @@ impl SyncClient {
             .get(format!("{}/v1/changes?after={after}", self.url))
             .header("Authorization", format!("Bearer {}", self.token))
             .call()
-            .map_err(|_| SyncError::Unreachable { status: None })?;
+            .map_err(transport)?;
         let reply: PullResponse = read_reply(response)?;
         check_version(reply.v)?;
         Ok(reply)
@@ -163,7 +167,7 @@ impl SyncClient {
             .header("Authorization", format!("Bearer {}", self.token))
             .header("Content-Type", "application/json")
             .send(body)
-            .map_err(|_| SyncError::Unreachable { status: None })?;
+            .map_err(transport)?;
         let reply: BlobsMissingResponse = read_reply(response)?;
         check_version(reply.v)?;
         Ok(reply.missing)
@@ -180,7 +184,7 @@ impl SyncClient {
             .header("Authorization", format!("Bearer {}", self.token))
             .header("Content-Type", "application/octet-stream")
             .send(&file)
-            .map_err(|_| SyncError::Unreachable { status: None })?;
+            .map_err(transport)?;
         match response.status().as_u16() {
             204 => Ok(PutOutcome::Stored),
             401 => Err(SyncError::Unauthorized),
@@ -198,7 +202,7 @@ impl SyncClient {
             .get(format!("{}/v1/blobs/{sha256}", self.url))
             .header("Authorization", format!("Bearer {}", self.token))
             .call()
-            .map_err(|_| SyncError::Unreachable { status: None })?;
+            .map_err(transport)?;
         match response.status().as_u16() {
             200 => response
                 .body_mut()
@@ -225,10 +229,17 @@ impl SyncClient {
             .get(format!("{}/v1/markers/{name}", self.url))
             .header("Authorization", format!("Bearer {}", self.token))
             .call()
-            .map_err(|_| SyncError::Unreachable { status: None })?;
+            .map_err(transport)?;
         let reply: MarkerResponse = read_reply(response)?;
         check_version(reply.v)?;
         Ok(reply.present)
+    }
+}
+
+fn transport(error: ureq::Error) -> SyncError {
+    match certificate_error(&error) {
+        Some(_) => SyncError::Certificate,
+        None => SyncError::Unreachable { status: None },
     }
 }
 

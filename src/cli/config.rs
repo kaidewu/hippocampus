@@ -49,6 +49,8 @@ pub enum ConfigError {
     BadCloudUrl,
     #[error("cloud.token in the config is malformed; fix or remove the cloud section")]
     BadCloudToken,
+    #[error("cloud.authority needs an https:// cloud.url; fix or remove the cloud section")]
+    AuthorityWithoutTls,
     #[error("cannot generate a token: {0}")]
     Random(getrandom::Error),
 }
@@ -83,7 +85,10 @@ impl Config {
             return Err(ConfigError::NeedsToken(addr));
         }
         if let Some(cloud) = &self.cloud {
-            CloudUrl::parse(&cloud.url).map_err(|_| ConfigError::BadCloudUrl)?;
+            let url = CloudUrl::parse(&cloud.url).map_err(|_| ConfigError::BadCloudUrl)?;
+            if cloud.authority.is_some() && !url.is_https() {
+                return Err(ConfigError::AuthorityWithoutTls);
+            }
             if !well_formed_device(&cloud.token) {
                 return Err(ConfigError::BadCloudToken);
             }

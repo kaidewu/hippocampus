@@ -1,3 +1,4 @@
+{{- include "hippocampus.validateTls" . -}}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -35,6 +36,21 @@ spec:
             - /opt/hippocampus/model
             - --admin-password-file
             - /run/secrets/hippocampus/admin-password
+          {{- if (.Values.tls).enabled }}
+            - --tls=true
+          {{- if .Values.tls.existingSecret }}
+            - --tls-cert
+            - /run/secrets/hippocampus-tls/tls.crt
+            - --tls-key
+            - /run/secrets/hippocampus-tls/tls.key
+          {{- if .Values.tls.authorityKey }}
+            - --tls-authority
+            - /run/secrets/hippocampus-tls/authority.crt
+          {{- end }}
+          {{- else }}
+            - {{ printf "--tls-host=%s" (join "," .Values.tls.hosts) | quote }}
+          {{- end }}
+          {{- end }}
           {{- if .Values.database.existingSecret }}
           env:
             - name: HIPPOCAMPUS_DATABASE_URL
@@ -71,6 +87,11 @@ spec:
             - name: admin-password
               mountPath: /run/secrets/hippocampus
               readOnly: true
+          {{- if and (.Values.tls).enabled (.Values.tls).existingSecret }}
+            - name: tls
+              mountPath: /run/secrets/hippocampus-tls
+              readOnly: true
+          {{- end }}
       volumes:
         - name: data
           persistentVolumeClaim:
@@ -84,3 +105,18 @@ spec:
             items:
               - key: {{ .Values.admin.secretKey }}
                 path: admin-password
+        {{- if and (.Values.tls).enabled (.Values.tls).existingSecret }}
+        - name: tls
+          secret:
+            secretName: {{ .Values.tls.existingSecret }}
+            defaultMode: 0400
+            items:
+              - key: tls.crt
+                path: tls.crt
+              - key: tls.key
+                path: tls.key
+            {{- with .Values.tls.authorityKey }}
+              - key: {{ . }}
+                path: authority.crt
+            {{- end }}
+        {{- end }}

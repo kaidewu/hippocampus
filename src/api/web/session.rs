@@ -8,6 +8,7 @@ use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, header};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 
+use crate::api::Scheme;
 use crate::api::link::error_response;
 use crate::domain::well_formed_session;
 use crate::schemas::{LoginRequest, SessionInfo};
@@ -16,9 +17,12 @@ use crate::services::{
 };
 
 const COOKIE_NAME: &str = "hippocampus_session";
+// Browsers refuse a `__Host-` cookie that was not set over HTTPS.
+const SECURE_COOKIE_NAME: &str = "__Host-hippocampus_session";
 
 #[derive(Clone)]
 pub struct WebState {
+    pub scheme: Scheme,
     pub auth: Arc<AuthService>,
     pub sessions: Arc<SessionService>,
     pub recall: Arc<RecallService>,
@@ -26,26 +30,41 @@ pub struct WebState {
 }
 
 impl WebState {
+    pub fn session<'a>(&self, headers: &'a HeaderMap) -> Option<&'a str> {
+        match self.scheme {
+            Scheme::Http => session_cookie(headers),
+            Scheme::Https => cookie(headers, SECURE_COOKIE_NAME),
+        }
+    }
+
     pub fn remaining_secs(&self, headers: &HeaderMap) -> Option<u64> {
-        let token = session_cookie(headers)?;
+        let token = self.session(headers)?;
         let left = self.sessions.remaining(token, Instant::now())?;
         Some(left.as_secs())
     }
 }
 
 pub fn session_cookie(headers: &HeaderMap) -> Option<&str> {
+    cookie(headers, COOKIE_NAME)
+}
+
+fn cookie<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
     headers
         .get_all(header::COOKIE)
         .iter()
         .filter_map(|v| v.to_str().ok())
         .flat_map(|v| v.split(';'))
         .filter_map(|pair| pair.trim().split_once('='))
-        .find_map(|(k, v)| (k == COOKIE_NAME && well_formed_session(v)).then_some(v))
+        .find_map(|(k, v)| (k == name && well_formed_session(v)).then_some(v))
 }
 
-fn set_cookie(value: &str, max_age: u64) -> HeaderValue {
+fn set_cookie(scheme: Scheme, value: &str, max_age: u64) -> HeaderValue {
+    let (name, secure) = match scheme {
+        Scheme::Http => (COOKIE_NAME, ""),
+        Scheme::Https => (SECURE_COOKIE_NAME, "; Secure"),
+    };
     let cookie =
-        format!("{COOKIE_NAME}={value}; Path=/; HttpOnly; SameSite=Strict; Max-Age={max_age}");
+        format!("{name}={value}; Path=/; HttpOnly; SameSite=Strict; Max-Age={max_age}{secure}");
     HeaderValue::from_str(&cookie).unwrap_or_else(|_| HeaderValue::from_static(""))
 }
 
@@ -54,13 +73,18 @@ pub fn unauthorized() -> Response {
     error_response(StatusCode::UNAUTHORIZED, "unauthorized", None)
 }
 
-pub async fn same_origin(req: Request, next: Next) -> Response {
+pub async fn same_origin(State(scheme): State<Scheme>, req: Request, next: Next) -> Response {
     let unsafe_method = !matches!(*req.method(), Method::GET | Method::HEAD | Method::OPTIONS);
     if unsafe_method {
         let host = req.headers().get(header::HOST).map(HeaderValue::as_bytes);
         let origin = req.headers().get(header::ORIGIN).map(HeaderValue::as_bytes);
         let matches = match (host, origin) {
-            (Some(host), Some(origin)) => origin == [b"http://", host].concat().as_slice(),
+            (Some(host), Some(origin)) => {
+                origin
+                    == [scheme.origin_prefix().as_bytes(), host]
+                        .concat()
+                        .as_slice()
+            }
             _ => false,
         };
         if !matches {
@@ -94,9 +118,10 @@ pub async fn login(
                     expires_in_secs: ttl,
                 })
                 .into_response();
-                response
-                    .headers_mut()
-                    .insert(header::SET_COOKIE, set_cookie(token.expose(), ttl));
+                response.headers_mut().insert(
+                    header::SET_COOKIE,
+                    set_cookie(state.scheme, token.expose(), ttl),
+                );
                 response
             }
             Err(_) => error_response(StatusCode::INTERNAL_SERVER_ERROR, "internal", None),
@@ -125,13 +150,13 @@ pub async fn current(State(state): State<WebState>, headers: HeaderMap) -> Respo
 }
 
 pub async fn logout(State(state): State<WebState>, headers: HeaderMap) -> Response {
-    if let Some(token) = session_cookie(&headers) {
+    if let Some(token) = state.session(&headers) {
         state.sessions.revoke(token);
     }
     let mut response = StatusCode::NO_CONTENT.into_response();
     response
         .headers_mut()
-        .insert(header::SET_COOKIE, set_cookie("", 0));
+        .insert(header::SET_COOKIE, set_cookie(state.scheme, "", 0));
     response
 }
 

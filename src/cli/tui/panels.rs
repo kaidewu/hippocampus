@@ -137,6 +137,7 @@ fn kind_label(kind: SyncErrorKind) -> &'static str {
         SyncErrorKind::Protocol => "protocol",
         SyncErrorKind::Apply => "apply",
         SyncErrorKind::Storage => "storage",
+        SyncErrorKind::Certificate => "certificate",
     }
 }
 
@@ -163,11 +164,14 @@ pub fn sync_lines(s: &SyncStatus, syncing: bool) -> Vec<String> {
         Some(e) => format!("Last error: {} at {}", kind_label(e.kind), utc(e.at_ms)),
         None => "Last error: none".into(),
     });
-    out.push(if s.halted {
-        "State: halted (sync stopped; see the last error)".into()
+    let advice = s.last_error.iter().flat_map(|e| e.kind.advice());
+    out.extend(advice.map(|line| format!("  {line}")));
+    if s.halted {
+        out.push("State: halted (sync stopped; see the last error)".into());
+        out.push("  Run: hippocampus cloud relink <url>".into());
     } else {
-        "State: active".into()
-    });
+        out.push("State: active".into());
+    }
     if s.blobs_missing > 0 {
         out.push(format!("Blobs missing: {}", s.blobs_missing));
     }
@@ -611,6 +615,7 @@ mod tests {
         }
         let lines = sync_lines(app.sync.as_ref().unwrap(), false).join("\n");
         assert!(lines.contains("State: halted"));
+        assert!(lines.contains("hippocampus cloud relink <url>"));
         assert!(lines.contains("Last error: unauthorized"));
     }
 

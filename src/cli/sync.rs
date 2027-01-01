@@ -15,7 +15,8 @@ const NOW_TIMEOUT: Duration = Duration::from_secs(300);
 pub const NOT_LINKED: &str = "not linked; run: hippocampus cloud link <url>";
 pub const SERVICE_DOWN: &str =
     "service is not running; start it with hippocampus serve or hippocampus service install";
-pub const HALTED: &str = "sync stopped: the cloud rejected the device token; link again";
+pub const HALTED: &str =
+    "the cloud rejected the device token; stop the service and run: hippocampus cloud relink <url>";
 
 #[derive(Debug, Subcommand)]
 pub enum SyncCmd {
@@ -223,6 +224,7 @@ pub fn kind_name(kind: SyncErrorKind) -> &'static str {
         SyncErrorKind::Protocol => "protocol",
         SyncErrorKind::Apply => "apply",
         SyncErrorKind::Storage => "storage",
+        SyncErrorKind::Certificate => "certificate",
     }
 }
 
@@ -263,6 +265,12 @@ pub fn render_status(status: &SyncStatus, now_ms: i64) -> String {
         .last_error
         .as_ref()
         .map_or("none".to_owned(), |e| describe_error(e, now_ms));
+    let advice: String = status
+        .last_error
+        .iter()
+        .flat_map(|e| e.kind.advice())
+        .map(|line| format!("            {line}\n"))
+        .collect();
     let next =
         status
             .next_attempt_ms
@@ -275,7 +283,7 @@ pub fn render_status(status: &SyncStatus, now_ms: i64) -> String {
         n => format!("blobs missing  {n}\n"),
     };
     format!(
-        "cloud       {url}\npending     {}\ncursor      {}\nlast ok     {last_ok}\nlast error  {last_error}\nnext try    {next}\n{blobs}",
+        "cloud       {url}\npending     {}\ncursor      {}\nlast ok     {last_ok}\nlast error  {last_error}\n{advice}next try    {next}\n{blobs}",
         status.pending, status.cursor
     )
 }

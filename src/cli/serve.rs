@@ -11,12 +11,15 @@ use tokio_util::sync::CancellationToken;
 
 use super::CliError;
 use super::cloud_banner::write_banner;
+use super::cloud_tls::{CHECK_EVERY, ServedTls, TlsMode};
 use super::config::ConfigFile;
 use super::logging::init_logging;
+use super::own_cert::OwnCertArgs;
 use crate::api;
-use crate::api::LocalSync;
 use crate::api::auth::{Access, TokenDigest};
+use crate::api::tls::{TlsLimits, TlsListener, serve_tls};
 use crate::api::web::WebAssets;
+use crate::api::{CloudApi, LocalSync, Scheme};
 use crate::domain::AdminPassword;
 use crate::recall::chunk::index_version;
 use crate::recall::{EmbeddingEngine, ModelError, ModelManager};
@@ -54,6 +57,24 @@ pub struct ServeArgs {
     pub database_url: Option<String>,
     #[arg(long, requires = "cloud")]
     pub admin_password_file: Option<PathBuf>,
+    /// Serve the cloud over HTTPS; needs --tls-host, or --tls-cert and --tls-key.
+    #[arg(
+        long,
+        env = "HIPPOCAMPUS_TLS",
+        num_args = 0..=1,
+        require_equals = true,
+        default_missing_value = "true"
+    )]
+    pub tls: Option<String>,
+    /// Private address or name devices use to reach the cloud; repeat for more.
+    #[arg(
+        long = "tls-host",
+        env = "HIPPOCAMPUS_TLS_HOSTS",
+        value_delimiter = ','
+    )]
+    pub tls_hosts: Vec<String>,
+    #[command(flatten)]
+    pub own: OwnCertArgs,
 }
 
 pub struct Resolved {
@@ -118,6 +139,7 @@ pub struct CloudResolved {
     pub engine: CloudEngine,
     pub model_dir: PathBuf,
     pub admin_password: Option<AdminPassword>,
+    pub tls: Option<TlsMode>,
 }
 
 pub enum Mode {
@@ -130,6 +152,7 @@ impl ServeArgs {
         if self.cloud {
             return self.resolve_cloud().map(Mode::Cloud);
         }
+        TlsMode::refuse_without_cloud(self.tls.as_deref(), &self.tls_hosts, &self.own)?;
         let addr = self.addr.unwrap_or(config.local.addr);
         let token = config.local.token.as_deref().map(TokenDigest::of);
         if !addr.ip().is_loopback() && token.is_none() {
@@ -158,6 +181,7 @@ impl ServeArgs {
             .data_dir
             .clone()
             .ok_or(CliError::CloudArg("--data-dir"))?;
+        let tls = TlsMode::resolve(self.tls.as_deref(), &self.tls_hosts, &self.own)?;
         let engine = cloud_engine(self.database_url.as_deref(), &data_dir)?;
         let admin_password = self
             .admin_password_file
@@ -173,6 +197,7 @@ impl ServeArgs {
                 .unwrap_or_else(|| data_dir.join(CLOUD_MODEL_DIR)),
             data_dir,
             admin_password,
+            tls,
         })
     }
 }
@@ -324,16 +349,30 @@ pub fn run(args: ServeArgs) -> Result<(), CliError> {
     } else {
         prepare(&args, &ConfigFile::default_location()?)?
     };
-    let (addr, model_dir, token, boot) = match mode {
-        Mode::Local(r) => (r.addr, r.model_dir, r.token, Boot::Local(r.db, r.cloud)),
-        Mode::Cloud(r) => (
+    let (addr, model_dir, token, boot, tls) = match mode {
+        Mode::Local(r) => (
             r.addr,
             r.model_dir,
+            r.token,
+            Boot::Local(r.db, r.cloud),
             None,
-            Boot::Cloud(r.data_dir, r.engine, r.admin_password),
         ),
+        Mode::Cloud(r) => {
+            let tls = r.tls.map(|mode| (r.data_dir.clone(), mode));
+            let boot = Boot::Cloud(r.data_dir, r.engine, r.admin_password);
+            (r.addr, r.model_dir, None, boot, tls)
+        }
     };
     init_logging();
+    // Before anything listens: a TLS failure must never leave a plain HTTP port.
+    let tls = tls
+        .map(|(data_dir, mode)| ServedTls::start(&data_dir, &mode))
+        .transpose()?;
+    let scheme = if tls.is_some() {
+        Scheme::Https
+    } else {
+        Scheme::Http
+    };
     let engine = load_engine(&model_dir);
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
@@ -408,16 +447,19 @@ pub fn run(args: ServeArgs) -> Result<(), CliError> {
             Boot::Cloud(..) => None,
         };
         let sync_handle = sync.clone().map(|s| s.spawn(shutdown.clone()));
+        let authority = tls.as_ref().and_then(|tls| tls.authority.clone());
         let router = match (cloud_auth, cloud_stores) {
-            (Some(auth), Some(stores)) => api::cloud_router(
+            (Some(auth), Some(stores)) => CloudApi {
                 memory,
                 recall,
                 auth,
-                storage.clone(),
-                stores.blobs,
-                WebAssets::embedded(),
-                &shutdown,
-            ),
+                storage: storage.clone(),
+                blobs: stores.blobs,
+                assets: WebAssets::embedded(),
+                scheme,
+                authority,
+            }
+            .router(&shutdown),
             _ => api::router(
                 memory,
                 recall,
@@ -438,8 +480,21 @@ pub fn run(args: ServeArgs) -> Result<(), CliError> {
                 &shutdown,
             ),
         };
-        let served = api::serve(listener, router, shutdown.clone()).await;
+        let (served, renewal) = match tls {
+            Some(tls) => {
+                let listener = TlsListener::new(listener, tls.config, TlsLimits::default());
+                let renewal = tls
+                    .renewal
+                    .map(|renewal| renewal.spawn(CHECK_EVERY, shutdown.clone()));
+                let served = serve_tls(listener, router, shutdown.clone()).await;
+                (served, renewal)
+            }
+            None => (api::serve(listener, router, shutdown.clone()).await, None),
+        };
         shutdown.cancel();
+        if let Some(handle) = renewal {
+            let _ = handle.await;
+        }
         if let Some(handle) = indexer {
             let _ = handle.await;
         }
@@ -489,6 +544,9 @@ mod tests {
             data_dir: None,
             database_url: None,
             admin_password_file: None,
+            tls: None,
+            tls_hosts: Vec::new(),
+            own: OwnCertArgs::default(),
         }
     }
 
@@ -733,6 +791,7 @@ mod tests {
             url: "http://127.0.0.1:1".to_owned(),
             token: format!("hpd_{}", "a".repeat(64)),
             token_id: uuid::Uuid::nil(),
+            authority: None,
         };
         assert!(
             build_sync(Some(&link), &memory, &storage, &db_path)

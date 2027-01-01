@@ -2,6 +2,30 @@
 
 ## Unreleased
 
+## 1.4.0 - 2027-01-01
+
+`brief` now lists your open threads, and you can close them by telling your agent. The cloud can
+serve HTTPS, off by default. The database gains a migration. Upgrade the cloud server and every
+device before closing the first thread: older versions refuse the new change version and stop
+syncing. To turn TLS on, update every device first, then the cloud, turn it on and run
+`hippocampus cloud relink` on each device. After that, v1.3.0 cannot read a device configuration
+that stores an authority.
+
+### Added
+
+- `brief` lists open threads with their date of last news, newest first. When it is over 20,000 characters, threads are dropped first and counted.
+- `remember` closes, reopens or confirms an existing `OpenThread` with `status`, only with your own words.
+- `read`, `recall`, the web node page and the TUI node card mark a closed thread with its date, and the web history shows each closing and reopening.
+- The cloud can serve HTTPS (off by default), with its own certificate authority or your certificate.
+- `cloud link` works with `https://` and shows the authority's fingerprint before asking the password.
+- `cloud relink <url>` moves a linked device to a new address or to HTTPS, and replaces its token.
+- `cloud ca <file>` exports the authority to install it on phones and computers.
+- Helm values and Compose variables for TLS, with a guide. Trust on phones was not tried on a real one.
+
+### Changed
+
+- The MCP instructions and the `brief` description tell agents when to bring up a thread and when to ask about it.
+
 ## 1.3.0 - 2026-12-25
 
 `recall` costs about half the tokens. There is no schema migration. Eval baselines recorded with

@@ -11,6 +11,12 @@ database:
   existingSecret: ""
   secretKey: url
 
+tls:
+  enabled: false
+  hosts: []            # private addresses or names; the cloud creates its own authority
+  existingSecret: ""   # Secret with your certificate: keys tls.crt and tls.key
+  authorityKey: ""     # key of that Secret with your private authority, e.g. ca.crt
+
 persistence:
   size: 2Gi
   storageClass: ""

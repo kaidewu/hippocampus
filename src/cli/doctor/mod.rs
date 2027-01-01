@@ -182,11 +182,7 @@ fn sync_up(status: &SyncStatus, now_ms: i64) -> Check {
         return Check::new(Level::Pass, "sync", "not linked; local only");
     }
     if status.halted {
-        return Check::new(
-            Level::Fail,
-            "sync",
-            "the cloud rejected the device token; link again",
-        );
+        return Check::new(Level::Fail, "sync", super::sync::HALTED);
     }
     let mut warnings = Vec::new();
     if let Some(error) = &status.last_error {
@@ -194,6 +190,7 @@ fn sync_up(status: &SyncStatus, now_ms: i64) -> Check {
             "last sync failed ({})",
             super::sync::kind_name(error.kind)
         ));
+        warnings.extend(error.kind.advice().iter().map(|line| line.to_string()));
     }
     if status.blobs_missing > 0 {
         warnings.push(format!("{} blob(s) missing", status.blobs_missing));

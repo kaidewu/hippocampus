@@ -7,7 +7,6 @@ use tokio_util::sync::CancellationToken;
 
 use super::CliError;
 use super::sync::kind_name;
-use crate::schemas::config::CloudLink;
 use crate::schemas::sync::Progress;
 use crate::services::{MemoryService, SemanticService, SyncService};
 use crate::storage::blob::BlobStore;
@@ -62,7 +61,7 @@ pub fn stopped(cursor: i64, head: i64, kind: &str) -> CliError {
 
 pub async fn run<W: Write + Send>(
     storage: Arc<SqliteStorage>,
-    link: &CloudLink,
+    client: SyncClient,
     db: &Path,
     tty: bool,
     out: &mut W,
@@ -73,7 +72,7 @@ pub async fn run<W: Write + Send>(
             .await?
             .with_blobs(BlobStore::beside(db)),
     );
-    let client = Arc::new(SyncClient::new(link)?);
+    let client = Arc::new(client);
     let sync = SyncService::new(
         memory,
         dynamic.clone(),

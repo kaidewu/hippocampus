@@ -1,6 +1,9 @@
 #![allow(dead_code)]
 
+pub mod certs;
 pub mod engines;
+pub mod recorder;
+pub mod tls;
 pub mod web;
 
 use std::net::SocketAddr;
@@ -327,6 +330,7 @@ pub fn cloud_link(cloud: &TestCloud, token_id: uuid::Uuid, token: &str) -> Cloud
         url: format!("http://{}", cloud.addr),
         token: token.to_owned(),
         token_id,
+        authority: None,
     }
 }
 

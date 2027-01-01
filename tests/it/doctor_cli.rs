@@ -139,6 +139,7 @@ async fn halted_sync_is_fail() {
     let (result, out) = doctor(config(dir.path(), addr), Encryption::On).await;
     assert!(matches!(result, Err(CliError::DoctorFailed(1))), "{out}");
     assert!(out.contains("FAIL  sync"), "{out}");
+    assert!(out.contains("hippocampus cloud relink <url>"), "{out}");
     assert!(out.contains("PASS  service"), "{out}");
 }
 

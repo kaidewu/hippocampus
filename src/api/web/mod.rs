@@ -17,7 +17,7 @@ use std::sync::Arc;
 use axum::Router;
 use axum::extract::{DefaultBodyLimit, Request, State};
 use axum::http::{HeaderValue, Method, StatusCode, header};
-use axum::middleware::{from_fn, map_response};
+use axum::middleware::{from_fn_with_state, map_response};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::{any, delete, get, post};
 
@@ -25,6 +25,7 @@ pub use assets::WebAssets;
 use assets::{encode_next, path_is_safe};
 use session::{WebState, same_origin, unauthorized};
 
+use crate::api::Scheme;
 use crate::api::link::error_response;
 use crate::services::{AuthService, LibraryService, RecallService, ServiceError, SessionService};
 
@@ -45,7 +46,19 @@ pub fn routes(
     library: Arc<LibraryService>,
     assets: WebAssets,
 ) -> Router {
+    routes_over(Scheme::Http, auth, sessions, recall, library, assets)
+}
+
+pub fn routes_over(
+    scheme: Scheme,
+    auth: Arc<AuthService>,
+    sessions: Arc<SessionService>,
+    recall: Arc<RecallService>,
+    library: Arc<LibraryService>,
+    assets: WebAssets,
+) -> Router {
     let state = WebState {
+        scheme,
         auth,
         sessions,
         recall,
@@ -87,7 +100,7 @@ pub fn routes(
         .route("/api", any(api_fallback))
         .route("/api/{*rest}", any(api_fallback))
         .layer(DefaultBodyLimit::max(LOGIN_BODY_LIMIT))
-        .layer(from_fn(same_origin))
+        .layer(from_fn_with_state(scheme, same_origin))
         .layer(map_response(no_store))
         .with_state(state.clone());
     let pages = Router::new()

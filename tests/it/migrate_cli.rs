@@ -233,6 +233,7 @@ fn cloud_config(home: &Path, url: &str, token: &str, id: uuid::Uuid) -> ConfigFi
         url: url.to_owned(),
         token: token.to_owned(),
         token_id: id,
+        authority: None,
     };
     file.save(&Config {
         cloud: Some(link),

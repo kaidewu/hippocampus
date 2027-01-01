@@ -2,8 +2,10 @@ use std::fmt;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::path::PathBuf;
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use uuid::Uuid;
+
+use crate::domain::AuthorityCert;
 
 pub const DEFAULT_ADDR: SocketAddr = SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), 7473);
 
@@ -28,6 +30,35 @@ pub struct CloudLink {
     pub url: String,
     pub token: String,
     pub token_id: Uuid,
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "pem_text")]
+    pub authority: Option<AuthorityCert>,
+}
+
+/// Only an absent field is `None`, which means the public roots.
+mod pem_text {
+    use super::*;
+
+    pub fn serialize<S: Serializer>(
+        authority: &Option<AuthorityCert>,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        authority
+            .as_ref()
+            .map(AuthorityCert::to_pem)
+            .serialize(serializer)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<Option<AuthorityCert>, D::Error> {
+        let invalid = |reason: &dyn fmt::Display| {
+            serde::de::Error::custom(format!("cloud.authority: {reason}"))
+        };
+        let pem = String::deserialize(deserializer).map_err(|_| invalid(&"not a text"))?;
+        AuthorityCert::from_pem(pem.as_bytes())
+            .map(Some)
+            .map_err(|e| invalid(&e))
+    }
 }
 
 impl fmt::Debug for CloudLink {
@@ -36,6 +67,7 @@ impl fmt::Debug for CloudLink {
             .field("url", &self.url)
             .field("token", &"<redacted>")
             .field("token_id", &self.token_id)
+            .field("authority", &self.authority)
             .finish()
     }
 }
@@ -87,6 +119,7 @@ mod tests {
                 url: "http://10.0.0.5:7474".into(),
                 token: "hpd_x".into(),
                 token_id: Uuid::nil(),
+                authority: None,
             }),
         };
         let json = serde_json::to_string(&config).unwrap();

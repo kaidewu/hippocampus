@@ -11,8 +11,18 @@ services:
       - "${HIPPOCAMPUS_BIND_IP:?set HIPPOCAMPUS_BIND_IP to this host's LAN address}:${HIPPOCAMPUS_PORT:-7474}:7474"
     environment:
       - HIPPOCAMPUS_DATABASE_URL
+      - HIPPOCAMPUS_TLS
+      - HIPPOCAMPUS_TLS_HOSTS
+      - HIPPOCAMPUS_TLS_CERT
+      - HIPPOCAMPUS_TLS_KEY
+      - HIPPOCAMPUS_TLS_AUTHORITY
     volumes:
       - data:/data
+      - type: bind
+        source: ${HIPPOCAMPUS_TLS_DIR:-/dev/null} # /dev/null: no own certificate
+        target: /run/secrets/hippocampus-tls
+        read_only: true
+        bind: { create_host_path: false }
     depends_on:
       postgres:
         condition: service_healthy

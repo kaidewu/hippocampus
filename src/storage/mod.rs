@@ -465,6 +465,23 @@ pub enum RevokeOutcome {
     NotFound,
 }
 
+/// No `Debug`: it holds the password hash.
+pub struct TokenReplacement {
+    pub presented: [u8; 32],
+    pub verified_phc: String,
+    pub device_id: String,
+    pub token_id: Uuid,
+    pub digest: [u8; 32],
+    pub now: i64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ReplaceOutcome {
+    Replaced { old: Uuid },
+    UnknownToken,
+    PasswordChanged,
+}
+
 #[async_trait]
 pub trait CloudAuthStore: Send + Sync {
     async fn insert_admin_if_absent(&self, phc: &str, now: i64) -> Result<bool, StorageError>;
@@ -475,6 +492,9 @@ pub trait CloudAuthStore: Send + Sync {
     async fn record_contact(&self, token_id: Uuid, contact: &Contact) -> Result<(), StorageError>;
     async fn list_tokens(&self) -> Result<Vec<TokenRow>, StorageError>;
     async fn revoke_token(&self, token_id: Uuid, now: i64) -> Result<RevokeOutcome, StorageError>;
+    /// In one transaction: revokes the presented token and every active one of the device,
+    /// then issues the new one under the presented token's name.
+    async fn replace_token(&self, r: &TokenReplacement) -> Result<ReplaceOutcome, StorageError>;
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -265,6 +265,7 @@ fn fake_link(addr: SocketAddr, host: &str) -> CloudLink {
         url: format!("http://{host}:{}", addr.port()),
         token: "hpd_fake".to_owned(),
         token_id: Uuid::from_u128(1),
+        authority: None,
     }
 }
 

@@ -56,7 +56,7 @@ pub use library::{
     ConversationDetail, ConversationItem, ConversationListParams, DocListParams, LibraryDoc,
     LibraryNode, ListPage, NodeListParams,
 };
-pub use link::{ErrorBody, LinkRequest, LinkResponse};
+pub use link::{ErrorBody, LinkRequest, LinkResponse, RelinkRequest};
 pub use localize::{LocalizeEdit, LocalizeField, LocalizeReport};
 pub use merge::{
     MERGE_V, MergeDone, MergeNode, MergePair, MergePreview, MergeRequest, MergeResponse,

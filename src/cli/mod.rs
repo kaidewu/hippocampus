@@ -14,6 +14,9 @@ pub mod bootstrap;
 pub mod capture;
 pub mod cloud;
 pub mod cloud_banner;
+pub mod cloud_ca;
+pub mod cloud_relink;
+pub mod cloud_tls;
 pub mod config;
 pub mod doctor;
 pub mod eval;
@@ -22,6 +25,7 @@ pub mod init;
 pub mod logging;
 pub mod merge;
 pub mod migrate;
+pub mod own_cert;
 pub mod profile;
 pub mod serve;
 pub mod service;
@@ -135,6 +139,14 @@ pub enum CliError {
     NonLoopback(SocketAddr),
     #[error("no data directory found, pass --db")]
     NoDataDir,
+    #[error(transparent)]
+    Authority(#[from] crate::services::AuthorityError),
+    #[error(transparent)]
+    TlsSettings(#[from] cloud_tls::TlsSettingsError),
+    #[error(transparent)]
+    OwnCert(#[from] own_cert::OwnCertError),
+    #[error("cannot set up TLS: {0}")]
+    Tls(#[from] rustls::Error),
     #[error("cloud mode needs {0}")]
     CloudArg(&'static str),
     #[error("database url scheme not supported: {0}")]
@@ -143,6 +155,8 @@ pub enum CliError {
     InvalidDatabaseUrl,
     #[error(transparent)]
     Auth(#[from] AuthError),
+    #[error(transparent)]
+    CloudCa(#[from] cloud_ca::CaError),
     #[error(transparent)]
     CloudUrl(#[from] crate::domain::UrlError),
     #[error(transparent)]
@@ -179,10 +193,16 @@ pub enum CliError {
         "the local service is using the database; stop it (Ctrl-C on `hippocampus serve`, or `hippocampus service uninstall`), run this again, then start it"
     )]
     ServiceRunning,
-    #[error("already linked to {0}; unlinking is not available in the MVP")]
+    #[error(
+        "already linked to {0}; to move it or replace its token, run: hippocampus cloud relink <url>"
+    )]
     AlreadyLinked(String),
     #[error("cannot reach the cloud")]
     Transport,
+    #[error(transparent)]
+    Relink(#[from] cloud_relink::RelinkFailure),
+    #[error(transparent)]
+    Trust(#[from] crate::sync::first_contact::TrustError),
     #[error("the cloud is running on {0}; stop it first (docker compose stop), then retry")]
     CloudRunning(String),
     #[error("cannot read admin password file {}", path.display())]

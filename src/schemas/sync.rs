@@ -66,6 +66,22 @@ pub enum SyncErrorKind {
     Protocol,
     Apply,
     Storage,
+    Certificate,
+}
+
+impl SyncErrorKind {
+    /// Short lines: the TUI does not wrap them.
+    pub fn advice(self) -> &'static [&'static str] {
+        match self {
+            SyncErrorKind::Certificate => &[
+                "Away from home this is expected: nothing was sent",
+                "and sync recovers by itself.",
+                "At home, compare the fingerprint in the cloud's log",
+                "and run: hippocampus cloud relink <url>",
+            ],
+            _ => &[],
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

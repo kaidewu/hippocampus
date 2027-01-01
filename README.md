@@ -245,6 +245,170 @@ If the embedding model is not installed, recall falls back to full-text search o
 
 </details>
 
+## HTTPS for the cloud
+
+`serve --cloud` can serve the web UI, device sync and blob transfer over HTTPS, with a certificate
+authority it creates itself or with [your own certificate](#your-own-certificate). It is off by
+default.
+
+```sh
+hippocampus serve --cloud --addr 0.0.0.0:7474 --data-dir /data \
+  --tls --tls-host cloud.lan --tls-host 192.168.1.20
+```
+
+| Flag | Environment | Value |
+|---|---|---|
+| `--tls` | `HIPPOCAMPUS_TLS` | `true` or `1` turns TLS on, `false` or `0` turns it off. `--tls` alone means `true`; a value needs `=`, as in `--tls=false`. |
+| `--tls-host` (repeatable) | `HIPPOCAMPUS_TLS_HOSTS` (comma-separated) | Every address or name you type in the browser to reach the cloud. |
+
+A host is an address in `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `100.64.0.0/10`,
+`127.0.0.0/8` or `::1`, or a name ending in `.home.arpa`, `.lan`, `.local` or `.internal`, without
+scheme or port. `--tls-host` does not accept public addresses and domains. A wrong or incomplete setting stops
+the start; the cloud never falls back to HTTP. With TLS on, the port answers HTTPS only and plain
+HTTP requests are dropped without a redirect.
+
+To go back, set `--tls=false` (or `HIPPOCAMPUS_TLS=false`) and restart; the hosts can stay. For
+Compose, Helm and the image, and for the order of the steps with linked devices, see
+[HTTPS in the deployment guide](deploy/README.md#5-https).
+
+### Trusting the authority
+
+The first start creates `tls/` in the data directory. Copy only `tls/root.crt` to the machine that
+runs the browser and, before you trust it, compare its fingerprint with the one the cloud logs on
+every start (`tls on ... fingerprint=...`):
+
+```sh
+openssl x509 -in root.crt -noout -fingerprint -sha256
+```
+
+[Steps per system](deploy/README.md#trust-the-certificate), iPhone and Android included, are in the
+deployment guide. Trusting the authority on phones was not verified on a real phone. The server
+certificate renews itself while the cloud runs. The authority lasts 10 years.
+
+### Linking a device over HTTPS
+
+```sh
+hippocampus cloud link https://cloud.lan:7474
+```
+
+If a public authority signed the cloud's certificate, the command asks for the password as usual and
+stores no authority, unless you pass `--fingerprint`. Otherwise it downloads the cloud's authority, which carries no secret, and
+shows its fingerprint. Compare it with the one in the cloud's log (`tls on ... fingerprint=...`) and
+type `yes`. Only then is the connection verified against that authority and the address, and the
+password asked. Answering anything else stores nothing and sends no password.
+
+The device stores the confirmed authority and from then on accepts only that one for this cloud.
+
+With `--password-stdin`, or without a terminal, nothing can be confirmed: a certificate that is not
+from a public authority needs the expected fingerprint, with or without colons. A missing or
+different one fails before anything secret is sent. A given fingerprint is always enforced: with a
+public certificate the cloud must also offer the matching authority (`--tls-authority`), which is
+then stored, or linking fails. With `http://` it is an error.
+
+```sh
+hippocampus cloud link https://cloud.lan:7474 --password-stdin --fingerprint <sha256> < password.txt
+```
+
+If the certificate later stops verifying, sync sends nothing, reports a `certificate` error in
+`sync status`, the TUI and `doctor`, keeps retrying (at most 5 minutes apart) and recovers by itself
+when the right cloud answers. Away from home this is expected.
+
+Turning TLS on stops sync and MCP access over `http://` for devices already linked, and `cloud link`
+refuses a linked device: move it with `cloud relink`. Until then such a device sends its token in
+clear before the TLS port rejects it, so TLS does not protect that device.
+
+To write the stored authority to a file, for a browser or another machine, and print its
+fingerprint:
+
+```sh
+hippocampus cloud ca authority.crt
+```
+
+It never overwrites a file and writes no key.
+
+### Moving a linked device
+
+`cloud relink` points a linked device at a new address, a new authority, HTTPS or back to HTTP, and
+replaces its token. Local data, the sync position and pending changes stay, and nothing is downloaded
+again. It is also the way back for a device whose token was revoked.
+
+1. Stop the device's service (Ctrl-C on `hippocampus serve`, or `hippocampus service uninstall`), so
+   that it sends nothing to the changed cloud.
+2. Change the cloud (address, TLS or authority) and start it.
+3. Relink, confirming the fingerprint as in `cloud link`:
+
+   ```sh
+   hippocampus cloud relink https://cloud.lan:7474
+   ```
+
+4. Start the service again (`hippocampus serve` or `hippocampus service install`).
+
+Without a terminal, or with `--password-stdin`, a private authority needs `--fingerprint`, also when
+it is the one the device already stores: a relink trusts only what is confirmed now.
+
+```sh
+hippocampus cloud relink https://cloud.lan:7474 --password-stdin --fingerprint <sha256> < password.txt
+```
+
+The cloud must be v1.4.0 or later; with an older one, update it first. A cloud that does not know the
+device is refused, and the configuration does not change. If the command is interrupted, or says that
+the cloud may have replaced the token, run the same command again.
+
+To go back to `http://`, turn TLS off on the cloud and relink to the `http://` address. The stored
+authority is removed, and the command warns that the password and the new token travel in clear.
+
+### Your own certificate
+
+| Flag | Environment | Value |
+|---|---|---|
+| `--tls-cert` | `HIPPOCAMPUS_TLS_CERT` | PEM file: the server certificate, followed by any intermediates. |
+| `--tls-key` | `HIPPOCAMPUS_TLS_KEY` | PEM file with its private key, not encrypted. |
+| `--tls-authority` | `HIPPOCAMPUS_TLS_AUTHORITY` | Optional PEM file with the one authority of a private chain. |
+
+```sh
+hippocampus serve --cloud --addr 0.0.0.0:7474 --data-dir /data \
+  --tls --tls-cert server.crt --tls-key server.key --tls-authority root.crt
+```
+
+They need `--tls` and cannot be combined with `--tls-host`: the certificate already names its hosts.
+The server certificate cannot be marked as an authority, as a default `openssl req -x509` one is.
+With a private authority, pass `--tls-authority` so that linking can offer it and show its
+fingerprint; without it, devices accept only a public authority's certificate. The files are read at
+start, so restart the cloud after renewing them. In this mode the cloud creates no authority and does
+not touch an existing `tls/`.
+
+### Accepted risks
+
+- The intermediate key is in the data volume and in its backups. Whoever has it can impersonate any
+  private address or name to machines that trust the root.
+- A device still linked with `http://` sends its token in clear. The server cannot prevent it.
+- Accepting the browser's warning, or confirming in `cloud link`, without comparing the fingerprint
+  with the cloud's log gives no protection against a machine in the middle on first contact.
+- `cloud link http://...` to a cloud that serves TLS sends the password in clear before the
+  connection fails.
+- With a public certificate and no `--fingerprint` no authority is stored, so any public authority can
+  vouch for that name.
+- If the cloud issues a token and the link then fails, that token stays valid until revoked.
+- After `cloud relink` back to `http://`, the password and the new token can be read on the network.
+  Change the password after moving to HTTPS again.
+- Any token on record, even a revoked one, proves to `cloud relink` that it is the same cloud, so a
+  copy of the cloud's database passes as the cloud.
+- Two machines with a copy of the same local database share the device id: relinking one revokes the
+  token of the other.
+- After restoring an old backup of the cloud, `cloud relink` works, but the device's sync position may
+  be ahead of the cloud's.
+
+### Replacing the authority
+
+Do this if the intermediate key or a backup may have leaked, or the authority expired: stop the
+cloud, delete the `tls/` directory in the data directory, start it again, trust the new
+`tls/root.crt` and remove the old one from every machine that trusted it. Removing the old one
+matters: until then, whoever holds the old key can still impersonate private hosts.
+
+Devices linked over HTTPS accept only the authority they stored. After replacing it, or after
+changing `--tls-authority` to a different one, they report a `certificate` error and stop syncing
+until you move each one with `cloud relink` (see "Moving a linked device").
+
 ## Privacy
 
 Hippocampus holds private life data, so the design keeps it on hardware you own:

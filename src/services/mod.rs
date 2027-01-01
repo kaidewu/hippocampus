@@ -1,6 +1,7 @@
 mod activity;
 mod apply;
 pub mod auth;
+pub mod authority;
 pub mod capture;
 mod detail;
 mod dictionary;
@@ -31,7 +32,10 @@ pub mod sync;
 mod timeline;
 pub mod tune;
 
-pub use auth::{AuthError, AuthService, Issued, LinkError, PasswordChangeError};
+pub use auth::{
+    AuthError, AuthService, Issued, LinkError, PasswordChangeError, RelinkError, Relinked,
+};
+pub use authority::{AuthorityError, CertificateAuthority, ServerIdentity};
 pub use capture::{CaptureOutcome, CaptureService, Captured, DrainReport, spool_dir};
 pub use eval::{DocKeys, EvalError, EvalMeta, EvalRun, EvalService, check_identity};
 pub use indexer::{Indexer, PassReport};

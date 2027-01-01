@@ -5,7 +5,7 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use uuid::Uuid;
 
-use super::session::{WebState, session_cookie, unauthorized};
+use super::session::{WebState, unauthorized};
 use super::{failure, invalid};
 use crate::api::link::error_response;
 use crate::schemas::{DeviceStatus, PasswordChange, SettingsResponse};
@@ -83,7 +83,7 @@ pub async fn change_password(
 ) -> Response {
     let Some(cookie) = state
         .remaining_secs(&headers)
-        .and_then(|_| session_cookie(&headers))
+        .and_then(|_| state.session(&headers))
     else {
         return unauthorized();
     };

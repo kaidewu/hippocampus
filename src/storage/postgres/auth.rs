@@ -3,7 +3,10 @@ use sqlx::Row;
 use uuid::Uuid;
 
 use super::{PgStorage, uuid_col};
-use crate::storage::{CloudAuthStore, Contact, NewToken, RevokeOutcome, StorageError, TokenRow};
+use crate::storage::{
+    CloudAuthStore, Contact, NewToken, ReplaceOutcome, RevokeOutcome, StorageError,
+    TokenReplacement, TokenRow,
+};
 
 #[async_trait]
 impl CloudAuthStore for PgStorage {
@@ -129,5 +132,47 @@ impl CloudAuthStore for PgStorage {
         } else {
             RevokeOutcome::NotFound
         })
+    }
+
+    async fn replace_token(&self, r: &TokenReplacement) -> Result<ReplaceOutcome, StorageError> {
+        let mut tx = self.begin_locked().await?;
+        let phc: Option<String> =
+            sqlx::query_scalar("SELECT phc FROM admin_credential WHERE id = 1")
+                .fetch_optional(&mut *tx)
+                .await?;
+        if phc.as_deref() != Some(r.verified_phc.as_str()) {
+            return Ok(ReplaceOutcome::PasswordChanged);
+        }
+        let presented = sqlx::query("SELECT token_id, name FROM device_tokens WHERE digest = $1")
+            .bind(&r.presented[..])
+            .fetch_optional(&mut *tx)
+            .await?;
+        let Some(presented) = presented else {
+            return Ok(ReplaceOutcome::UnknownToken);
+        };
+        let old = uuid_col(&presented, "token_id")?;
+        let name: String = presented.try_get("name")?;
+        sqlx::query(
+            "UPDATE device_tokens SET revoked_at = $1 \
+             WHERE revoked_at IS NULL AND (digest = $2 OR device_id = $3)",
+        )
+        .bind(r.now)
+        .bind(&r.presented[..])
+        .bind(&r.device_id)
+        .execute(&mut *tx)
+        .await?;
+        sqlx::query(
+            "INSERT INTO device_tokens (digest, token_id, name, created_at, device_id) \
+             VALUES ($1, $2, $3, $4, $5)",
+        )
+        .bind(&r.digest[..])
+        .bind(r.token_id)
+        .bind(name)
+        .bind(r.now)
+        .bind(&r.device_id)
+        .execute(&mut *tx)
+        .await?;
+        tx.commit().await?;
+        Ok(ReplaceOutcome::Replaced { old })
     }
 }
